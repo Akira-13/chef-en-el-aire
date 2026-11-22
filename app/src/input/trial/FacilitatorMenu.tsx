@@ -1,12 +1,11 @@
-// Menú oculto del facilitador para abrir los modos prueba desde el teléfono sin escribir la URL.
-// Se abre con 5 toques seguidos en la esquina superior izquierda (o Alt+Mayús+F en la computadora)
-// y se queda visible hasta pulsar «Salir». Los participantes no tienen por qué verlo.
+// Menú del facilitador para abrir los modos prueba desde el teléfono sin escribir la URL.
+// En el Inicio hay un botón pequeño «Pruebas»; al pulsarlo aparece una barra arriba con cada prueba
+// y se queda visible hasta pulsar «Salir». En la computadora también sirve Alt+Mayús+F.
 
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Button } from '../../ui';
 import styles from './trial.module.css';
-import { createTapDetector } from './tapDetector';
 
 const TRIALS = [
   { id: 'voz', label: 'Prueba de voz' },
@@ -16,30 +15,35 @@ const TRIALS = [
 
 export function FacilitatorMenu() {
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const active = params.get('prueba');
 
   useEffect(() => {
-    const detector = createTapDetector();
-    const onTap = (event: PointerEvent) => {
-      if (detector.register(event.clientX, event.clientY, Date.now())) setOpen(true);
-    };
     const onKey = (event: KeyboardEvent) => {
       if (event.altKey && event.shiftKey && event.code === 'KeyF') setOpen((value) => !value);
     };
-    // En captura, para contar el toque aunque el elemento de debajo lo atienda.
-    document.addEventListener('pointerdown', onTap, true);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onTap, true);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!open && !active) return null;
+  if (!open && !active) {
+    // Las pruebas se miden en el Inicio: ahí está el botón; en otras pantallas no estorba.
+    if (pathname !== '/') return null;
+    return (
+      <button
+        type="button"
+        className={styles.opener}
+        aria-label="Abrir el modo facilitador"
+        onClick={() => setOpen(true)}
+      >
+        Pruebas
+      </button>
+    );
+  }
 
-  // Las pruebas se miden en el Inicio: los comandos ahí no mueven la pantalla.
+  // Los comandos en el Inicio no mueven la pantalla, por eso las pruebas se abren ahí.
   function openTrial(id: string): void {
     const search = new URLSearchParams({ prueba: id });
     const seed = params.get('semilla');

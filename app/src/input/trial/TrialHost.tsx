@@ -1,5 +1,5 @@
 // Abre el panel del facilitador que pida la URL: ?prueba=voz, ?prueba=gestos o ?prueba=metricas,
-// o el que elija en el menú oculto (5 toques en la esquina superior izquierda).
+// o el que elija en el menú del facilitador (botón «Pruebas» del Inicio).
 // Lo monta InputLayer, así no hace falta tocar las rutas.
 
 import { useSearchParams } from 'react-router';

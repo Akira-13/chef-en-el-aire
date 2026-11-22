@@ -155,7 +155,7 @@ Todos los archivos se nombran con el **código del participante** y se guardan e
 | Hoja de observación y cuestionarios | Foto o archivo con el código, sin nombres |
 
 **Reglas de uso de los modos prueba**
-- **Cómo se abren.** En el teléfono: **5 toques seguidos en la esquina superior izquierda** de la pantalla (en menos de 3 s). Aparece la barra «Facilitador» arriba con **Prueba de voz**, **Prueba de gestos**, **Métricas** y **Salir**; cada botón lleva al Inicio con la prueba abierta. En la computadora sirve **Alt+Mayús+F**. También se puede escribir la dirección (`?prueba=voz`, `?prueba=gestos`, `?prueba=metricas`; con `&semilla=N` se repite el mismo orden). La barra queda visible hasta pulsar **Salir**.
+- **Cómo se abren.** En el Inicio hay un botón pequeño **Pruebas** abajo a la izquierda. Al pulsarlo aparece la barra «Facilitador» arriba con **Prueba de voz**, **Prueba de gestos**, **Métricas** y **Salir**; cada botón lleva al Inicio con la prueba abierta. En la computadora (en cualquier pantalla) sirve **Alt+Mayús+F**. También se puede escribir la dirección (`?prueba=voz`, `?prueba=gestos`, `?prueba=metricas`; con `&semilla=N` se repite el mismo orden). La barra queda visible hasta pulsar **Salir**.
 - **Se abren sobre el Inicio.** Mientras están activos, los comandos de voz o gesto no cambian la pantalla de fondo. Solo «¿cuánto falta?» hace que la app diga que no hay temporizadores.
 - **Conexión.** La voz necesita internet; la cámara, permiso y buena luz.
 - **Código del participante.** Se escribe como `P01` en el panel. Cualquier otro texto se descarta, para que no llegue un nombre al archivo.
