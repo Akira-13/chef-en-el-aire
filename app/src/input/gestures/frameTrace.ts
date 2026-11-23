@@ -11,15 +11,25 @@ const KEEP_MS = 12_000;
 
 let enabled = false;
 let frames: { t: number; frame: GestureFrame }[] = [];
+let latest: { t: number; hand: boolean; category: string | null } | null = null;
 
 export function setFrameTrace(on: boolean): void {
   enabled = on;
-  if (!on) frames = [];
+  if (!on) {
+    frames = [];
+    latest = null;
+  }
+}
+
+/** Último fotograma recibido (con el rastro encendido): cuándo llegó y si traía una mano. */
+export function latestFrame(): { t: number; hand: boolean; category: string | null } | null {
+  return latest;
 }
 
 /** Guarda el fotograma si el rastro está encendido; si no, no hace nada. */
 export function traceFrame(frame: GestureFrame, t: number): void {
   if (!enabled) return;
+  latest = { t, hand: frame.wristX !== null, category: frame.category };
   frames.push({ t, frame });
   const oldest = t - KEEP_MS;
   if (frames[0] && frames[0].t < oldest) frames = frames.filter((entry) => entry.t >= oldest);

@@ -7,7 +7,7 @@ import { useCommands } from '../../core/commandBus';
 import { useProfile } from '../../core/services';
 import { Button } from '../../ui';
 import { useChannelStore } from '../channelStore';
-import { setFrameTrace, traceBetween, type TraceFrame } from '../gestures/frameTrace';
+import { latestFrame, setFrameTrace, traceBetween, type TraceFrame } from '../gestures/frameTrace';
 import { downloadFile } from './download';
 import {
   BASIC_GESTURES,
@@ -38,6 +38,15 @@ const PROFILE_GESTURE = {
 
 function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
+}
+
+/** Qué ve la cámara ahora mismo: sirve para saber si un gesto no sale porque no llega imagen. */
+function describeCamera(frame: ReturnType<typeof latestFrame>, now: number): string {
+  if (!frame || now - frame.t > 1500) return 'no llegan imágenes de la cámara';
+  if (!frame.hand) return 'no se ve la mano';
+  return frame.category && frame.category !== 'None'
+    ? `mano visible (${frame.category})`
+    : 'mano visible, sin gesto claro';
 }
 
 function describe(attempt: GestureAttempt): string {
@@ -123,7 +132,7 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
 
   // El reloj de la sesión de cocina se actualiza solo y se detiene a los 5 minutos.
   useEffect(() => {
-    if (mode !== 'cooking' || !cooking.running()) return;
+    if (mode !== 'cooking') return;
     const id = window.setInterval(() => {
       cooking.tick(performance.now());
       refresh();
@@ -157,6 +166,7 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
   const answered = repetitions.attempts().length;
   const hasData = answered > 0 || cooking.started();
   const cookingSummary = cooking.summary(performance.now());
+  const cameraLine = describeCamera(latestFrame(), performance.now());
 
   return (
     <section className={styles.panel} aria-labelledby="gesture-trial-title">
@@ -304,6 +314,7 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
               {lastGesture && cooking.running() ? ` (último: ${lastGesture})` : ''}
             </li>
             <li>Gestos intencionales marcados: {cookingSummary.intentionalMarks}</li>
+            <li>Cámara: {cameraLine}</li>
             {cookingSummary.missedIntentional > 0 && (
               <li>Intencionales no detectados: {cookingSummary.missedIntentional}</li>
             )}

@@ -143,6 +143,24 @@ describe('5 minutos de cocina (RNF-05)', () => {
     expect(container.textContent).toContain('Falsos positivos: 1');
   });
 
+  it('muestra qué ve la cámara: sin imágenes, sin mano, o la mano con su gesto', () => {
+    click('5 minutos de cocina');
+    advance(500);
+    expect(container.textContent).toContain('Cámara: no llegan imágenes de la cámara');
+
+    traceFrame({ category: null, wristX: null, wristY: null }, performance.now());
+    advance(500);
+    expect(container.textContent).toContain('Cámara: no se ve la mano');
+
+    traceFrame({ category: 'Open_Palm', wristX: 0.5, wristY: 0.5 }, performance.now());
+    advance(500);
+    expect(container.textContent).toContain('Cámara: mano visible (Open_Palm)');
+
+    traceFrame({ category: 'None', wristX: 0.5, wristY: 0.5 }, performance.now());
+    advance(500);
+    expect(container.textContent).toContain('Cámara: mano visible, sin gesto claro');
+  });
+
   it('el botón de intencional solo sirve con la sesión en marcha', () => {
     click('5 minutos de cocina');
     expect(button('Gesto intencional').disabled).toBe(true);
