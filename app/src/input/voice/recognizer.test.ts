@@ -25,7 +25,11 @@ class FakeRecognition {
     FakeRecognition.last = this;
   }
 
-  start(): void {}
+  starts = 0;
+
+  start(): void {
+    this.starts++;
+  }
   stop(): void {}
 
   abort(): void {
@@ -183,5 +187,119 @@ describe('reconocimiento de voz continuo', () => {
     vi.advanceTimersByTime(3000);
     rec.emit(1, 'siguiente', true);
     expect(commands).toEqual([{ type: 'next' }, { type: 'next' }]);
+  });
+});
+
+describe('errores de red del servicio de voz (RNF-15)', () => {
+  let errors: string[];
+  let recovered: number;
+  let stop: () => void;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('SpeechRecognition', FakeRecognition);
+    errors = [];
+    recovered = 0;
+    stop = startVoice({
+      onCommand: () => {},
+      onError: (kind) => errors.push(kind),
+      onRecover: () => recovered++,
+    });
+  });
+
+  afterEach(() => {
+    stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** Chrome avisa del error y enseguida cierra la sesión. */
+  function networkError(): void {
+    const rec = FakeRecognition.last;
+    rec.onerror?.({ error: 'network' });
+    rec.onend?.();
+  }
+
+  it('un fallo pasajero no avisa y el micrófono se reabre solo', () => {
+    const rec = FakeRecognition.last;
+    expect(rec.starts).toBe(1);
+    networkError();
+    expect(errors).toEqual([]);
+    // Espera 1 s antes de reintentar, no reabre en el acto.
+    expect(rec.starts).toBe(1);
+    vi.advanceTimersByTime(1000);
+    expect(rec.starts).toBe(2);
+  });
+
+  it('avisa recién al tercer fallo seguido, y una sola vez', () => {
+    const rec = FakeRecognition.last;
+    networkError();
+    vi.advanceTimersByTime(1000);
+    networkError();
+    expect(errors).toEqual([]);
+    vi.advanceTimersByTime(2000);
+    networkError();
+    expect(errors).toEqual(['network']);
+    vi.advanceTimersByTime(4000);
+    networkError();
+    vi.advanceTimersByTime(8000);
+    networkError();
+    expect(errors).toEqual(['network']);
+    // Sigue intentando: no queda muerta.
+    expect(rec.starts).toBeGreaterThanOrEqual(5);
+  });
+
+  it('la espera entre reintentos crece de 1 a 8 segundos', () => {
+    const rec = FakeRecognition.last;
+    const waits: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const before = rec.starts;
+      networkError();
+      let waited = 0;
+      while (rec.starts === before && waited < 20000) {
+        vi.advanceTimersByTime(500);
+        waited += 500;
+      }
+      waits.push(waited);
+    }
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 8000, 8000]);
+  });
+
+  it('si el servicio vuelve a responder, avisa que la voz volvió y se reinicia la cuenta', () => {
+    for (let i = 0; i < 3; i++) {
+      networkError();
+      vi.advanceTimersByTime(8000);
+    }
+    expect(errors).toEqual(['network']);
+    FakeRecognition.last.emit(0, 'chef siguiente', true);
+    expect(recovered).toBe(1);
+    // Una nueva racha vuelve a empezar de cero y no avisa con el primer fallo.
+    networkError();
+    expect(errors).toEqual(['network']);
+  });
+
+  it('un «no-speech» también prueba que el servicio responde', () => {
+    for (let i = 0; i < 3; i++) {
+      networkError();
+      vi.advanceTimersByTime(8000);
+    }
+    FakeRecognition.last.onerror?.({ error: 'no-speech' });
+    expect(recovered).toBe(1);
+  });
+
+  it('sin avisar antes no dice que la voz volvió', () => {
+    networkError();
+    vi.advanceTimersByTime(1000);
+    FakeRecognition.last.emit(0, 'chef siguiente', true);
+    expect(recovered).toBe(0);
+  });
+
+  it('el permiso denegado sigue siendo definitivo', () => {
+    const rec = FakeRecognition.last;
+    rec.onerror?.({ error: 'not-allowed' });
+    rec.onend?.();
+    vi.advanceTimersByTime(10000);
+    expect(errors).toEqual(['not-allowed']);
+    expect(rec.starts).toBe(1);
   });
 });

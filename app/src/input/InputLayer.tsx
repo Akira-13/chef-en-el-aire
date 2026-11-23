@@ -157,6 +157,10 @@ export function InputLayer() {
           setChannels({ voice: 'error' });
           reportFallback(kind);
         },
+        onRecover() {
+          setChannels({ voice: 'on' });
+          output.announce({ text: 'La voz volvió a funcionar.', kind: 'info' });
+        },
       },
       {
         silenceMs,
