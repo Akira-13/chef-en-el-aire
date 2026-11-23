@@ -107,7 +107,9 @@ export function createGestureInterpreter({
   holdTolerance = SENSITIVITY.normal.holdTolerance,
   activationMs = 5000,
   graceMs = 250,
-  settleMs = 250,
+  // 200 y no 250: la mano suele entrar al cuadro ya deslizando y la espera se comía el movimiento
+  // (prueba en teléfono, 80 intentos). Con 100 o menos aparecían falsos positivos.
+  settleMs = 200,
   onActivate,
 }: InterpreterOptions = {}): GestureInterpreter {
   let samples: { x: number; y: number; t: number; pose: boolean }[] = [];
