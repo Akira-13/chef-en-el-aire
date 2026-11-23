@@ -58,6 +58,10 @@ const POSE_GESTURES = new Set(['Thumb_Up', 'Thumb_Down', 'Pointing_Up']);
 // Un deslizamiento es horizontal: bajar la mano en diagonal no cuenta.
 const MAX_SWIPE_SLOPE = 0.8;
 
+// Al mover la mano rápido MediaPipe pierde la muñeca uno o dos cuadros. Eso no debe borrar el
+// deslizamiento que estaba en curso; si la mano falta más tiempo, se empieza de cero.
+const HAND_LOSS_GRACE_MS = 300;
+
 /** MediaPipe devuelve "None" cuando ve la mano pero no distingue un gesto. */
 function gestureOf(category: string | null): string | null {
   return category === 'None' ? null : category;
@@ -112,12 +116,14 @@ export function createGestureInterpreter({
   let enteredAt: number | null = null;
   let lastEmit = -Infinity;
   let activeUntil = -Infinity;
+  let lostSince: number | null = null;
 
   function reset(): void {
     samples = [];
     hold = null;
     fired = null;
     enteredAt = null;
+    lostSince = null;
   }
 
   function emit(command: Command | null, t: number): Command | null {
@@ -167,9 +173,13 @@ export function createGestureInterpreter({
 
     update({ category, wristX, wristY }, t, ctx, prefs) {
       if (wristX === null || wristY === null) {
-        reset();
+        lostSince ??= t;
+        if (t - lostSince > HAND_LOSS_GRACE_MS) reset();
         return null;
       }
+      // La mano vuelve: si faltó más que el margen, es una mano nueva y no sigue el movimiento.
+      if (lostSince !== null && t - lostSince > HAND_LOSS_GRACE_MS) reset();
+      lostSince = null;
       const gesture = gestureOf(category);
       enteredAt ??= t;
       forgetReleased(gesture, t);

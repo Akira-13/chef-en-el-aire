@@ -11,6 +11,7 @@ import { output, profileService, useProfile } from '../core/services';
 import { showGestureNotice, speechAt } from '../output';
 import { setChannels, useChannelStore } from './channelStore';
 import { reportFallback } from './fallback';
+import { traceFrame } from './gestures/frameTrace';
 import {
   createGestureInterpreter,
   createHandWatcher,
@@ -191,6 +192,7 @@ export function InputLayer() {
       stop = startGestures({
         onFrame(frame, t) {
           const detectedAt = performance.now();
+          traceFrame(frame, t);
           const channels = useChannelStore.getState();
           if (channels.camera !== 'on') setChannels({ camera: 'on' });
           if (Date.now() < channels.gesturesLockedUntil) {

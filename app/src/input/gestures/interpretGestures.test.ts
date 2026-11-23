@@ -171,6 +171,45 @@ describe('robustez ante cuadros dudosos y movimientos que no son gestos', () => 
   it('mover la mano con el pulgar levantado no desliza', () => {
     expect(run(move(from, to, 6, 'Thumb_Up'))).toEqual([]);
   });
+
+  const lost: GestureFrame = { category: null, wristX: null, wristY: null };
+
+  it('un cuadro sin mano en medio del deslizamiento no lo corta', () => {
+    const frames = move(from, to, 6);
+    // Se pierde la muñeca en el segundo cuadro del movimiento, como pasa al moverla rápido.
+    frames.splice(6, 1, lost);
+    expect(run(frames)).toEqual([{ type: 'next' }]);
+  });
+
+  it('dos cuadros perdidos seguidos tampoco lo cortan', () => {
+    const frames = move(from, to, 8);
+    frames.splice(6, 2, lost, lost);
+    expect(run(frames)).toEqual([{ type: 'next' }]);
+  });
+
+  it('si la mano falta más de 300 ms se empieza de cero', () => {
+    const away = Array.from({ length: 8 }, () => lost);
+    // La mano vuelve moviéndose: es una mano que entra, y al entrar no cuenta como deslizamiento.
+    const frames = [...hold('None', 5, from), ...away, ...enterMoving(from, to, 6)];
+    expect(run(frames)).toEqual([]);
+  });
+
+  it('si falta mucho entre dos cuadros con mano, la mano que vuelve es nueva', () => {
+    const interpreter = createGestureInterpreter();
+    const prefs = ALL;
+    interpreter.update({ category: 'None', wristX: from, wristY: 0.5 }, 0, COOKING, prefs);
+    interpreter.update(lost, 100, COOKING, prefs);
+    // Vuelve 2 s después, ya movida: antes habría sumado al recorrido anterior.
+    const out = [0.5, 0.58, 0.66, 0.7].map((x, i) =>
+      interpreter.update(
+        { category: 'None', wristX: x, wristY: 0.5 },
+        2100 + i * 50,
+        COOKING,
+        prefs,
+      ),
+    );
+    expect(out.every((command) => command === null)).toBe(true);
+  });
 });
 
 describe('gesto de activación y movilidad (CA-17.1, CA-18.1, CA-18.2)', () => {
