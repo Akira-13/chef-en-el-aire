@@ -44,7 +44,10 @@ export const SENSITIVITY: Record<
   GestureSensitivity,
   Required<Pick<InterpreterOptions, 'swipeThreshold' | 'swipeWindowMs' | 'holdTolerance'>>
 > = {
-  normal: { swipeThreshold: 0.18, swipeWindowMs: 400, holdTolerance: 0.06 },
+  // 0.16 y no 0.18: en la prueba con un teléfono (40 intentos) varios deslizamientos a la derecha
+  // se quedaron en 16-17 % del ancho porque la mano sale del cuadro al terminar. Con 0.15 o menos
+  // ya aparecían deslizamientos falsos en los intentos de palma.
+  normal: { swipeThreshold: 0.16, swipeWindowMs: 400, holdTolerance: 0.06 },
   alta_tolerancia: { swipeThreshold: 0.1, swipeWindowMs: 600, holdTolerance: 0.1 },
 };
 

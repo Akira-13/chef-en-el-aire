@@ -78,6 +78,13 @@ describe('interpretación de gestos (CA-15.1, CA-15.2)', () => {
     expect(run(move(userLeft[1]!, userLeft[0]!, 6))).toEqual([{ type: 'previous' }]);
   });
 
+  it('con sensibilidad normal basta un 17 % del ancho, pero no un 14 %', () => {
+    const [from] = userLeft as [number, number];
+    const sign = userLeft[1]! > userLeft[0]! ? 1 : -1;
+    expect(run(move(from, from + sign * 0.17, 5))).toEqual([{ type: 'next' }]);
+    expect(run(move(from, from + sign * 0.14, 5))).toEqual([]);
+  });
+
   it('un movimiento lento o corto no es deslizamiento', () => {
     expect(run(move(0.45, 0.55, 6))).toEqual([]);
     expect(run(move(0.2, 0.6, 30))).toEqual([]);

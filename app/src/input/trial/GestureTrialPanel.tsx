@@ -218,8 +218,9 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
                   : 'Pulsa «Empezar»'}
           </p>
           <p className={styles.note}>
-            Entre un intento y otro baja la mano fuera de la cámara. Para deslizar: muestra la mano,
-            espera un instante y desliza.
+            Entre un intento y otro baja la mano fuera de la cámara. Mantén la mano a media altura,
+            con la muñeca dentro de la imagen. Para deslizar: muestra la mano, espera un instante y
+            desliza.
           </p>
           <div className={styles.row}>
             {phase === 'idle' && !finished && <Button onClick={ask}>Empezar</Button>}

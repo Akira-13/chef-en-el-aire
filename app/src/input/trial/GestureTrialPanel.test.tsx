@@ -162,6 +162,7 @@ describe('5 minutos de cocina (RNF-05)', () => {
 describe('indicaciones y rastro de la mano', () => {
   it('recuerda bajar la mano entre intentos y cómo deslizar', () => {
     expect(container.textContent).toContain('baja la mano fuera de la cámara');
+    expect(container.textContent).toContain('con la muñeca dentro de la imagen');
     expect(container.textContent).toContain('espera un instante y desliza');
   });
 
