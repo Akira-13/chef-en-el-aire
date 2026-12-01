@@ -20,6 +20,9 @@
   --color-cork: #8b694e;
   --color-on-dark: #fff3e6;
   --color-focus: #2b2118;
+  /* Pista de la barra de progreso y separadores de listas: decorativos, nunca llevan texto. */
+  --color-track: #eadfd2;
+  --color-divider: #eadfd2;
 
   --font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Escala general según el tamaño de fuente del perfil (RF-25). */
