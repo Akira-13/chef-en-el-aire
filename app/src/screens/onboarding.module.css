@@ -38,7 +38,7 @@
   height: 56px;
   border-radius: 16px;
   background: var(--color-cream);
-  font-size: 2rem;
+  color: var(--color-text);
 }
 
 .eyebrow {
@@ -87,7 +87,7 @@
   height: 44px;
   border-radius: 12px;
   background: var(--color-surface);
-  font-size: 1.4rem;
+  color: var(--color-text);
 }
 
 .permText {
@@ -104,6 +104,9 @@
 
 .permState {
   color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
@@ -131,8 +134,22 @@
 }
 
 .gestureArt {
-  font-size: 1.75rem;
-  line-height: 1.2;
+  display: grid;
+  color: var(--color-text);
+}
+
+.heroIcon {
+  display: grid;
+  color: var(--color-text);
+}
+
+.cheer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-accent);
+  font-size: var(--text-md);
+  font-weight: 700;
 }
 
 @keyframes popIn {

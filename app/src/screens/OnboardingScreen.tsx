@@ -10,13 +10,13 @@ import { enterScreen } from '../core/commandContext';
 import { output } from '../core/services';
 import { setChannels, useChannelStore } from '../input/channelStore';
 import { isVoiceSupported, requestMicrophone } from '../input/voice/recognizer';
-import { Button, Screen } from '../ui';
+import { Button, Icon, Screen, type IconName } from '../ui';
 import { markOnboarded } from './onboardingState';
 import styles from './onboarding.module.css';
 import shared from './shared.module.css';
 
 interface OnboardingStep {
-  art: string;
+  art: IconName;
   title: string;
   text: string;
   /** Canal que se practica en este paso. */
@@ -27,22 +27,22 @@ interface OnboardingStep {
 
 // Los cuatro gestos que reconoce la app (RF-20, RF-22). El deslizamiento es hacia el lado del
 // usuario: izquierda avanza y derecha retrocede, igual que la ayuda contextual.
-const GESTURES = [
-  { art: '👈', name: 'Siguiente', how: 'Desliza la mano a tu izquierda' },
-  { art: '👉', name: 'Anterior', how: 'Desliza la mano a tu derecha' },
-  { art: '✋', name: 'Pausar', how: 'Palma abierta sostenida' },
-  { art: '👍', name: 'Confirmar', how: 'Pulgar arriba' },
-] as const;
+const GESTURES: readonly { art: IconName; name: string; how: string }[] = [
+  { art: 'arrow-left', name: 'Siguiente', how: 'Desliza la mano a tu izquierda' },
+  { art: 'arrow-right', name: 'Anterior', how: 'Desliza la mano a tu derecha' },
+  { art: 'hand', name: 'Pausar', how: 'Palma abierta sostenida' },
+  { art: 'thumbs-up', name: 'Confirmar', how: 'Pulgar arriba' },
+];
 
 const STEPS: OnboardingStep[] = [
   {
-    art: '🍳',
+    art: 'cooking-pot',
     title: '¡Hola, Chef!',
     text: 'Cocina sin tocar la pantalla. Usa tu voz y gestos en el aire para avanzar paso a paso, incluso con las manos ocupadas.',
     extra: 'permissions',
   },
   {
-    art: '🎙️',
+    art: 'mic',
     title: 'Prueba con la voz',
     // La instrucción va al final: si viene antes, el usuario habla mientras la app sigue leyendo
     // y el micrófono pierde «chef» por la voz del altavoz.
@@ -50,14 +50,14 @@ const STEPS: OnboardingStep[] = [
     channel: 'voice',
   },
   {
-    art: '✋',
+    art: 'hand',
     title: 'Prueba con un gesto',
     text: 'Desliza la mano hacia la izquierda frente a la cámara.',
     channel: 'gesture',
     extra: 'gestures',
   },
   {
-    art: '🎉',
+    art: 'party-popper',
     title: '¡Listo para cocinar!',
     text: 'Si te pierdes, di «chef, ayuda» y te digo qué puedes hacer.',
   },
@@ -95,14 +95,17 @@ function SensorPermissions() {
       </p>
       <div className={styles.permRow}>
         <span className={styles.permIcon} aria-hidden="true">
-          🎙️
+          <Icon name="mic" size={24} />
         </span>
         <div className={styles.permText}>
           <strong>Micrófono</strong>
           <span>Para decir «chef, siguiente»</span>
         </div>
         {voiceOn ? (
-          <span className={styles.permState}>✓ Activado</span>
+          <span className={styles.permState}>
+            <Icon name="check" size={16} />
+            Activado
+          </span>
         ) : voiceLost ? (
           <Button variant="secondary" onClick={() => void enableVoice()}>
             Reintentar
@@ -115,14 +118,17 @@ function SensorPermissions() {
       </div>
       <div className={styles.permRow}>
         <span className={styles.permIcon} aria-hidden="true">
-          📷
+          <Icon name="camera" size={24} />
         </span>
         <div className={styles.permText}>
           <strong>Cámara</strong>
           <span>Para detectar tus gestos</span>
         </div>
         {cameraOn ? (
-          <span className={styles.permState}>✓ Activada</span>
+          <span className={styles.permState}>
+            <Icon name="check" size={16} />
+            Activada
+          </span>
         ) : cameraBusy ? (
           <span className={styles.permState}>Abriendo…</span>
         ) : (
@@ -150,7 +156,7 @@ function GestureLegend() {
         {GESTURES.map((g) => (
           <li key={g.name} className={styles.gestureCard}>
             <span className={styles.gestureArt} aria-hidden="true">
-              {g.art}
+              <Icon name={g.art} size={28} />
             </span>
             <strong>{g.name}</strong>
             <span className={shared.muted}>{g.how}</span>
@@ -222,7 +228,7 @@ export function OnboardingScreen() {
         {index === 0 ? (
           <div className={styles.welcomeHero}>
             <span className={styles.welcomeMark} aria-hidden="true">
-              {step.art}
+              <Icon name={step.art} size={32} />
             </span>
             <div>
               <p className={styles.eyebrow}>Chef en el Aire</p>
@@ -231,14 +237,19 @@ export function OnboardingScreen() {
           </div>
         ) : (
           <>
-            <span className={shared.heroArt} aria-hidden="true">
-              {step.art}
+            <span className={styles.heroIcon} aria-hidden="true">
+              <Icon name={step.art} size={64} strokeWidth={1.5} />
             </span>
             <h1 className={shared.title}>{step.title}</h1>
           </>
         )}
         <p className={styles.onboardingText}>{step.text}</p>
-        {practiced && <p className={shared.cheer}>¡Muy bien! 🎉</p>}
+        {practiced && (
+          <p className={styles.cheer}>
+            <Icon name="party-popper" size={20} />
+            ¡Muy bien!
+          </p>
+        )}
         {step.extra === 'permissions' && <SensorPermissions />}
         {step.extra === 'gestures' && <GestureLegend />}
       </div>
