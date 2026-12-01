@@ -19,7 +19,7 @@ import { commandBus, useCommands } from '../core/commandBus';
 import { metrics } from '../core/metrics';
 import { output, profileService, useProfile } from '../core/services';
 import { currentFeeling } from '../profile/feeling';
-import { Button } from '../ui';
+import { Button, Icon, Notice } from '../ui';
 import styles from './assistant.module.css';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -351,12 +351,18 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
             onChange={(event) => setQuestion(event.target.value)}
           />
         </label>
-        <Button type="submit" disabled={!online || loading || !question.trim()}>
+        <Button
+          type="submit"
+          className={styles.askButton}
+          disabled={!online || loading || !question.trim()}
+        >
           Preguntar
         </Button>
         <Button
           type="button"
           variant="secondary"
+          icon="sparkles"
+          className={styles.askButton}
           aria-label="Más: explícame este paso"
           disabled={!online || loading}
           onClick={() => void explain()}
@@ -365,9 +371,9 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
         </Button>
       </form>
 
-      {!online && <p role="status">{OFFLINE_MESSAGE}</p>}
-      {loading && <p role="status">Pensando…</p>}
-      {state.phase === 'unavailable' && <p role="status">{state.message}</p>}
+      {!online && <Notice role="status">{OFFLINE_MESSAGE}</Notice>}
+      {loading && <Notice role="status">Pensando…</Notice>}
+      {state.phase === 'unavailable' && <Notice role="status">{state.message}</Notice>}
 
       {state.phase === 'answer' && (
         <div className={styles.answer}>
@@ -375,7 +381,12 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
           <p>{state.text}</p>
           {state.detailShown && <p>{state.moreDetail}</p>}
           {state.moreDetail && !state.detailShown && (
-            <Button type="button" variant="ghost" onClick={() => showDetail(state)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className={styles.detailChip}
+              onClick={() => showDetail(state)}
+            >
               Más detalle
             </Button>
           )}
@@ -392,6 +403,7 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
               <Button
                 type="button"
                 variant="secondary"
+                icon="pause"
                 onClick={() => commandBus.emit({ type: 'pause' }, 'touch')}
               >
                 Pausar un momento
@@ -404,7 +416,10 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
         <div className={styles.answer}>
           <AllergenNotice warnings={state.allergenWarnings} />
           <p>{state.text}</p>
-          <p className={styles.readyCue}>✨ {state.readyCue}</p>
+          <p className={styles.readyCue}>
+            <Icon name="sparkles" size={20} />
+            {state.readyCue}
+          </p>
           {state.suggested && <p className={styles.note}>Sugerencia del asistente</p>}
         </div>
       )}
