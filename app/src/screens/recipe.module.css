@@ -1,0 +1,169 @@
+/* Receta. */
+
+.cover {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 176px;
+  padding: 16px 8px 8px;
+  border-radius: var(--radius-card);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-primary-deco) 40%, var(--color-cream)),
+    var(--color-cork)
+  );
+  color: var(--color-on-dark);
+}
+
+.coverChips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coverChips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.title {
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.versionChip {
+  align-self: flex-start;
+}
+
+.servings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.servingsText {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.stepButton {
+  background: var(--color-chip);
+  box-shadow: none;
+}
+
+.voiceHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+.ingredientsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.readyCount {
+  flex: none;
+}
+
+.ingredient {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 0;
+}
+
+.ingredient + .ingredient {
+  border-top: 1px solid var(--color-divider);
+}
+
+.ingredientText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ingredientName {
+  font-weight: 700;
+}
+
+.ingredientQuantity {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+.ingredientChip {
+  flex: none;
+  justify-content: center;
+  min-width: 88px;
+}
+
+.ingredientList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.allergenWarning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.allergenTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--color-accent);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.allergenList {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.allergenTitle svg,
+.voiceHint svg {
+  flex: none;
+}
+
+.allergenTitle svg {
+  margin-top: 2px;
+}

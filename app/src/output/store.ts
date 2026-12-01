@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import type { CueKind } from '../core/contracts';
+import type { IconName } from '../ui/icons';
 
 interface Timed {
   id: number;
@@ -20,7 +21,7 @@ export interface GestureNotice extends Timed {
 }
 
 export interface Hint extends Timed {
-  icon: string;
+  icon: IconName;
   text: string;
 }
 
@@ -84,7 +85,7 @@ export function showGestureNotice(label: string): void {
 }
 
 /** Gesto ilustrado que se sugiere como canal alterno (CA-14.2). */
-export function showHint(icon: string, text: string): number {
+export function showHint(icon: IconName, text: string): number {
   return show('hint', { icon, text }, HINT_MS);
 }
 

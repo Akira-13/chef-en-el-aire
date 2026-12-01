@@ -74,9 +74,7 @@ describe('repeticiones (CA-15.3)', () => {
   it('pide el primer gesto con su ícono y cómo hacerlo', () => {
     click('Empezar');
     const first = requests[0];
-    expect(container.querySelector('p[aria-live]')?.textContent).toBe(
-      `${first?.icon} ${first?.how}`,
-    );
+    expect(container.querySelector('p[aria-live]')?.textContent).toBe(` ${first?.how}`);
     expect(container.textContent).toContain('Intento 1 de 40');
   });
 

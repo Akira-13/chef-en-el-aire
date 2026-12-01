@@ -59,10 +59,11 @@ export function AccessibilitySetup({ onDone }: AccessibilitySetupProps) {
           />
           <div className={styles.options}>
             <Toggle
+              variant="box"
               checked={a.highContrast}
               onChange={(highContrast) => void updateAccessibility({ highContrast })}
             >
-              🌓 Alto contraste
+              Alto contraste
             </Toggle>
           </div>
         </>
@@ -75,13 +76,13 @@ export function AccessibilitySetup({ onDone }: AccessibilitySetupProps) {
               checked={a.ttsEnabled}
               onChange={(ttsEnabled) => void updateAccessibility({ ttsEnabled })}
             >
-              🔊 Leer en voz alta
+              Leer en voz alta
             </Toggle>
             <Toggle
               checked={a.subtitles ?? true}
               onChange={(subtitles) => void updateAccessibility({ subtitles })}
             >
-              💬 Subtítulos
+              Subtítulos
             </Toggle>
           </div>
           <Range

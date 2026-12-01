@@ -9,7 +9,7 @@ import type { Recipe, RecipeChange } from '@chef/shared';
 import { useCommands } from '../core/commandBus';
 import { getCommandContext } from '../core/commandContext';
 import { output, useProfile } from '../core/services';
-import { Button } from '../ui';
+import { Button, cx, Icon, Notice } from '../ui';
 import { AliasField, saveAlias } from './AliasField';
 import { toCommunityChanges } from './changes';
 import { suggestAlias } from './format';
@@ -99,18 +99,22 @@ export function PublishRecipeButton({
 
   if (phase === 'sent' || phase === 'pending') {
     return (
-      <p className={styles.notice} role="status">
+      <Notice
+        role="status"
+        className={cx(styles.shareStatus, phase === 'sent' && styles.shareSent)}
+      >
+        <Icon name={phase === 'sent' ? 'circle-check' : 'clock'} size={24} />
         {phase === 'sent'
-          ? '✅ Publicada en la Comunidad.'
-          : '⏳ Pendiente: se publicará al volver la conexión.'}
-      </p>
+          ? 'Publicada en la Comunidad.'
+          : 'Pendiente: se publicará al volver la conexión.'}
+      </Notice>
     );
   }
 
   if (phase === 'idle' || phase === 'rejected') {
     return (
-      <Button variant="secondary" block onClick={openPreview}>
-        📣 Publicar en la Comunidad
+      <Button variant="secondary" icon="users" block onClick={openPreview}>
+        Publicar en la Comunidad
       </Button>
     );
   }
@@ -120,10 +124,10 @@ export function PublishRecipeButton({
       <h3 id="publicar-titulo" className={styles.previewTitle}>
         Así se verá en la Comunidad
       </h3>
-      <p className={styles.notice}>
+      <Notice tone="warning">
         Revisa que el texto no mencione tu salud: los pasos adaptados pueden nombrar tu alergia o
         condición.
-      </p>
+      </Notice>
       <dl>
         <dt className={styles.muted}>Plato</dt>
         <dd>{recipe.name}</dd>
@@ -156,11 +160,11 @@ export function PublishRecipeButton({
         />
         Mostrar motivos (pueden incluir datos de tu salud)
       </label>
-      <div className={styles.actions}>
+      <div className={styles.formActions}>
         <Button disabled={phase === 'sending'} onClick={() => void publish()}>
           Publicar
         </Button>
-        <Button variant="ghost" onClick={() => setPhase('idle')}>
+        <Button variant="ghost" className={styles.cancelChip} onClick={() => setPhase('idle')}>
           Cancelar
         </Button>
       </div>

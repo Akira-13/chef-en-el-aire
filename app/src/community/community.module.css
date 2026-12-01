@@ -6,25 +6,6 @@
   font-size: var(--text-sm);
 }
 
-.notice {
-  margin: 0;
-  padding: 10px 14px;
-  border-left: 4px solid var(--color-substitute);
-  border-radius: 8px;
-  background: var(--color-chip);
-  color: var(--color-text);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.actions > * {
-  flex: 1 1 140px;
-}
-
 /* ---------- Lista ---------- */
 
 .list {
@@ -41,7 +22,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
@@ -67,7 +48,12 @@
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+}
+
+.badges > * {
+  min-height: 36px;
+  padding: 4px 16px;
 }
 
 .changes,
@@ -81,7 +67,7 @@
 }
 
 .change {
-  padding: 8px 12px;
+  padding: 12px;
   border-radius: 12px;
   background: var(--color-chip);
 }
@@ -93,7 +79,10 @@
 }
 
 .comment {
-  padding-left: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 2px 0 2px 12px;
   border-left: 3px solid var(--color-chip);
 }
 
@@ -101,8 +90,89 @@
   font-weight: 700;
 }
 
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
 .stat {
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+/* ---------- Acciones de la publicación ---------- */
+
+.postActions,
+.formActions,
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.half {
+  flex: 1 1 calc(50% - 4px);
+  padding-inline: 12px;
+}
+
+.full {
+  flex: 1 1 100%;
+}
+
+.deleteButton {
+  color: var(--color-accent);
+}
+
+/* «Aplaudiste»: ya hecho, así que se ve como un chip apagado y no como un botón activo. */
+.half:disabled {
+  border-color: transparent;
+  background: var(--color-chip);
+  color: var(--color-text-2);
+  opacity: 1;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-left: 4px solid var(--color-substitute);
+  border-radius: 8px;
+  background: var(--color-chip);
+  font-weight: 700;
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.formActions,
+.confirmActions {
+  flex-wrap: nowrap;
+}
+
+.formActions > :first-child,
+.confirmActions > :first-child {
+  flex: 1 1 auto;
+  padding-inline: 20px;
+}
+
+.formActions > :last-child,
+.confirmActions > :last-child {
+  flex: 0 1 auto;
+  padding-inline: 24px;
+}
+
+/* En la vista previa de compartir, «Cancelar» es un botón de fondo chip, no solo texto. */
+.formActions > .cancelChip {
+  flex: 1 1 0;
+  background: var(--color-chip);
+  color: var(--color-text);
 }
 
 /* ---------- Formularios ---------- */
@@ -124,7 +194,7 @@
 .textInput {
   min-height: 48px;
   padding: 10px 16px;
-  border: 2px solid var(--color-chip);
+  border: 2px solid var(--color-text-2);
   border-radius: 16px;
   background: var(--color-surface);
   color: var(--color-text);
@@ -179,4 +249,28 @@ textarea.textInput {
   margin: 0;
   font-size: var(--text-lg);
   font-weight: 700;
+}
+
+/* Sobre el fondo de la celebración, la vista previa es una tarjeta blanca de texto oscuro. */
+.previewPlain {
+  border: none;
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+/* Estado tras compartir o publicar: aviso con ícono. */
+.shareStatus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: var(--text-md);
+}
+
+.shareSent {
+  border-left-color: var(--color-have);
+}
+
+.shareSent svg {
+  color: var(--color-have);
 }

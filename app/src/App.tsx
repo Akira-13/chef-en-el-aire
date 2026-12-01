@@ -5,12 +5,10 @@ import { InputLayer } from './input';
 import { useCommands } from './core/commandBus';
 import { output } from './core/services';
 import { OutputLayer } from './output/OutputLayer';
-import { CookingScreen } from './screens/CookingScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { isOnboarded } from './screens/onboardingState';
-import { RecipeScreen } from './screens/RecipeScreen';
-import styles from './screens/screens.module.css';
+import styles from './screens/shared.module.css';
 import { useThemeFromProfile } from './theme/useThemeFromProfile';
 import { OfflineBanner } from './ui/OfflineBanner';
 
@@ -20,6 +18,12 @@ const CommunityScreen = lazy(() =>
 );
 const ProfileScreen = lazy(() =>
   import('./profile/ProfileScreen').then((module) => ({ default: module.ProfileScreen })),
+);
+const RecipeScreen = lazy(() =>
+  import('./screens/RecipeScreen').then((module) => ({ default: module.RecipeScreen })),
+);
+const CookingScreen = lazy(() =>
+  import('./screens/CookingScreen').then((module) => ({ default: module.CookingScreen })),
 );
 const CelebrationScreen = lazy(() =>
   import('./screens/CelebrationScreen').then((module) => ({ default: module.CelebrationScreen })),

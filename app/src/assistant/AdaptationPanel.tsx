@@ -22,7 +22,7 @@ import { PublishRecipeButton } from '../community';
 import { useCommands } from '../core/commandBus';
 import { clearAdaptedRecipe, setAdaptedRecipe, useRecipe } from '../core/recipes';
 import { output, useProfile } from '../core/services';
-import { Button } from '../ui';
+import { Button, Notice } from '../ui';
 import styles from './assistant.module.css';
 
 type AdaptedResponse = Exclude<AdaptResponse, { status: 'unavailable' }>;
@@ -176,12 +176,18 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
 
   return (
     <section aria-label="Adaptar con IA" className={styles.panel}>
-      <Button variant="secondary" block disabled={state.phase === 'loading'} onClick={adapt}>
-        ✨ Adaptar con IA a mi perfil
+      <Button
+        variant="secondary"
+        block
+        icon="sparkles"
+        disabled={state.phase === 'loading'}
+        onClick={adapt}
+      >
+        Adaptar con IA a mi perfil
       </Button>
 
-      {state.phase === 'loading' && <p role="status">Pensando…</p>}
-      {state.phase === 'unavailable' && <p role="status">{state.message}</p>}
+      {state.phase === 'loading' && <Notice role="status">Pensando…</Notice>}
+      {state.phase === 'unavailable' && <Notice role="status">{state.message}</Notice>}
       {recipeSubstitutions && (
         <Button variant="secondary" block onClick={showRecipeSubstitutions}>
           Ver sustituciones del recetario
@@ -190,9 +196,7 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
 
       {isAdapted && !result && (
         <>
-          <p role="status" className={styles.note}>
-            Estás usando la versión adaptada.
-          </p>
+          <Notice role="status">Estás usando la versión adaptada.</Notice>
           <Button variant="ghost" block onClick={applyOriginal}>
             Usar original
           </Button>
@@ -207,7 +211,7 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
       {result && (
         <>
           {state.phase === 'result' && state.fromRecipe && (
-            <p className={styles.note}>Sustituciones del recetario, sin asistente.</p>
+            <Notice>Sustituciones del recetario, sin asistente.</Notice>
           )}
           {result.changes.length > 0 ? (
             <ul className={styles.changes} aria-label="Cambios propuestos">
@@ -216,7 +220,7 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
               ))}
             </ul>
           ) : (
-            <p role="status">La receta ya se ajusta a tu perfil, no hubo cambios.</p>
+            <Notice role="status">La receta ya se ajusta a tu perfil, no hubo cambios.</Notice>
           )}
 
           {blocked && (

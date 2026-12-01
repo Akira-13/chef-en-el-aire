@@ -1,9 +1,12 @@
 // Componentes básicos de la interfaz. Todos respetan objetivos táctiles ≥ 44 px (RNF-08) y
 // usan los tokens de theme/tokens.css.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ButtonHTMLAttributes, CSSProperties, HTMLAttributes, ReactNode, Ref } from 'react';
+import { Icon, type IconName } from './icons';
 import styles from './ui.module.css';
+
+export { ICON_NAMES, Icon, type IconName, type IconProps } from './icons';
 
 export function cx(...names: (string | false | undefined)[]): string {
   return names.filter(Boolean).join(' ');
@@ -16,14 +19,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: 'md' | 'lg';
   block?: boolean;
+  /** Ícono decorativo antes del texto; el nombre accesible lo da el texto del botón. */
+  icon?: IconName;
 }
 
 export function Button({
   variant = 'primary',
   size = 'md',
   block = false,
+  icon,
   className,
   type = 'button',
+  children,
   ...props
 }: ButtonProps) {
   return (
@@ -37,7 +44,10 @@ export function Button({
         className,
       )}
       {...props}
-    />
+    >
+      {icon && <Icon name={icon} size={size === 'lg' ? 24 : 20} />}
+      {children}
+    </button>
   );
 }
 
@@ -47,14 +57,18 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   variant?: 'surface' | 'primary';
   /** Diámetro en px; nunca menor que el objetivo táctil mínimo. */
   size?: number;
+  /** Ícono centrado; se usa en lugar de un carácter como contenido. */
+  icon?: IconName;
 }
 
 export function IconButton({
   variant = 'surface',
   size = 48,
+  icon,
   className,
   style,
   type = 'button',
+  children,
   ...props
 }: IconButtonProps) {
   return (
@@ -63,7 +77,125 @@ export function IconButton({
       className={cx(styles.iconButton, variant === 'primary' && styles.primary, className)}
       style={{ '--icon-size': `${size}px`, ...style } as CSSProperties}
       {...props}
+    >
+      {icon ? <Icon name={icon} size={Math.round(size * 0.46)} /> : children}
+    </button>
+  );
+}
+
+export interface PillProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** Opción elegida: se rellena y muestra un check, además del color. */
+  selected?: boolean;
+  /** Ícono antes del texto cuando no está elegida. */
+  icon?: IconName;
+}
+
+/** Opción seleccionable de un grupo (filtros, canales, tamaños). Usa `aria-pressed`. */
+export function Pill({
+  selected = false,
+  icon,
+  className,
+  type = 'button',
+  children,
+  ...props
+}: PillProps) {
+  const shown = selected ? 'check' : icon;
+  return (
+    <button type={type} aria-pressed={selected} className={cx(styles.pill, className)} {...props}>
+      {shown && <Icon name={shown} size={18} />}
+      {children}
+    </button>
+  );
+}
+
+export interface ProgressBarProps extends HTMLAttributes<HTMLDivElement> {
+  value: number;
+  max: number;
+  /** Nombre accesible, por ejemplo «Progreso de la receta». */
+  label: string;
+}
+
+export function ProgressBar({ value, max, label, className, ...props }: ProgressBarProps) {
+  const percent = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      className={cx(styles.progress, className)}
+      {...props}
+    >
+      <div className={styles.progressFill} style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+export interface NoticeProps extends HTMLAttributes<HTMLParagraphElement> {
+  tone?: 'info' | 'warning';
+}
+
+/** Aviso corto con borde lateral. Quien lo use pone `role="status"` o `role="alert"` si cambia. */
+export function Notice({ tone = 'info', className, ...props }: NoticeProps) {
+  return (
+    <p
+      className={cx(styles.notice, tone === 'warning' && styles.noticeWarning, className)}
+      {...props}
     />
+  );
+}
+
+export interface SectionCardProps {
+  icon: IconName;
+  title: string;
+  /** Línea de resumen visible con la sección cerrada. */
+  summary?: string;
+  open: boolean;
+  onToggle: () => void;
+  /** Id del contenedor, para enlazar desde un ancla (por ejemplo `#despensa`). */
+  id?: string;
+  children: ReactNode;
+}
+
+/**
+ * Tarjeta plegable. El estado lo lleva quien la usa (abrir desde un enlace, recordar la sección).
+ * Cerrada, su contenido queda oculto y fuera del orden del teclado.
+ */
+export function SectionCard({
+  icon,
+  title,
+  summary,
+  open,
+  onToggle,
+  id,
+  children,
+}: SectionCardProps) {
+  const panelId = useId();
+  return (
+    <section id={id} className={styles.sectionCard}>
+      <h2 className={styles.sectionHeading}>
+        <button
+          type="button"
+          className={styles.sectionToggle}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+        >
+          <span className={styles.sectionIcon}>
+            <Icon name={icon} size={22} />
+          </span>
+          <span className={styles.sectionText}>
+            <span className={styles.sectionTitle}>{title}</span>
+            {summary && <span className={styles.sectionSummary}>{summary}</span>}
+          </span>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={24} />
+        </button>
+      </h2>
+      <div id={panelId} hidden={!open} className={styles.sectionBody}>
+        {children}
+      </div>
+    </section>
   );
 }
 

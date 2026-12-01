@@ -10,9 +10,11 @@ import { useRecipes } from '../core/recipes';
 import { output, useProfile } from '../core/services';
 import { answerHomeQuestion, searchRecipes, suggestRecipes } from '../personalization';
 import { useInstallPrompt } from '../pwa/install';
-import { Button, IconButton, Screen } from '../ui';
-import { DIFFICULTY_LABELS, recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import { Button, IconButton, Pill, Screen } from '../ui';
+import { Icon } from '../ui/icons';
+import { DIFFICULTY_LABELS, recipeIcon } from '../ui/labels';
+import styles from './home.module.css';
+import shared from './shared.module.css';
 
 // Opciones de "¿cuánto tiempo tienes?", en minutos.
 const TIME_OPTIONS = [20, 40, 60];
@@ -22,15 +24,16 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
     <li>
       <Link to={`/receta/${recipe.id}`} className={styles.recipeCard}>
-        <span className={styles.recipeArt} aria-hidden="true">
-          {recipeArt(recipe.id)}
+        <span className={styles.recipeIcon}>
+          <Icon name={recipeIcon(recipe.id)} size={28} />
         </span>
-        <span>
+        <span className={styles.recipeText}>
           <span className={styles.recipeName}>{recipe.name}</span>
-          <span className={styles.muted}>
+          <span className={shared.muted}>
             {recipe.totalMinutes} min · {DIFFICULTY_LABELS[recipe.difficulty]}
           </span>
         </span>
+        <Icon name="chevron-right" size={22} className={styles.chevron} />
       </Link>
     </li>
   );
@@ -83,71 +86,85 @@ export function HomeScreen() {
       title="Inicio"
       header={
         <>
-          <span className={styles.brand}>Chef en el Aire</span>
+          <span className={shared.brand}>Chef en el Aire</span>
           <div className={styles.headerActions}>
             <Link to="/comunidad" className={styles.communityLink}>
+              <Icon name="users" size={20} />
               Comunidad
             </Link>
             <IconButton
               aria-label="Mi perfil"
               variant="primary"
+              icon="user"
               onClick={() => navigate('/perfil')}
-            >
-              👤
-            </IconButton>
+            />
           </div>
         </>
       }
     >
       <h1 className={styles.greeting}>Hola, {profile.name}</h1>
 
-      <label>
+      <label className={styles.search}>
         <span className="visually-hidden">Buscar receta o ingrediente</span>
+        <Icon name="search" size={22} className={styles.searchIcon} />
         <input
           className={styles.searchInput}
           type="search"
-          placeholder="🔍 Buscar receta o ingrediente"
+          placeholder="Buscar receta o ingrediente"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        {searching && (
+          <button
+            type="button"
+            className={styles.clearButton}
+            aria-label="Borrar búsqueda"
+            onClick={() => setQuery('')}
+          >
+            <Icon name="x" size={20} />
+          </button>
+        )}
       </label>
 
       <Link to="/perfil#despensa" className={styles.pantryLink}>
-        🧺 Mi despensa: {profile.pantry.join(', ') || 'vacía'}
+        <Icon name="shopping-bag" size={22} />
+        <span className={styles.pantryText}>
+          Mi despensa: {profile.pantry.join(', ') || 'vacía'}
+        </span>
+        <Icon name="chevron-right" size={22} className={styles.chevron} />
       </Link>
 
       {inProgress && !searching && (
         <>
-          <h2 className={styles.sectionTitle}>Sigue cocinando</h2>
+          <h2 className={shared.sectionTitle}>Sigue cocinando</h2>
           <ul className={styles.list}>
             <li>
               <Link to={`/cocinar/${inProgress.id}`} className={styles.recipeCard}>
-                <span className={styles.recipeArt} aria-hidden="true">
-                  {recipeArt(inProgress.id)}
+                <span className={styles.recipeIcon}>
+                  <Icon name={recipeIcon(inProgress.id)} size={28} />
                 </span>
-                <span>
+                <span className={styles.recipeText}>
                   <span className={styles.recipeName}>{inProgress.name}</span>
-                  <span className={styles.muted}>Retomar donde te quedaste</span>
+                  <span className={shared.muted}>Retomar donde te quedaste</span>
                 </span>
+                <Icon name="chevron-right" size={22} className={styles.chevron} />
               </Link>
             </li>
           </ul>
         </>
       )}
 
-      <h2 className={styles.sectionTitle}>{searching ? 'Resultados' : 'Para ti hoy'}</h2>
+      <h2 className={shared.sectionTitle}>{searching ? 'Resultados' : 'Para ti hoy'}</h2>
       {!searching && (
         <div className={styles.timeChips} role="group" aria-label="¿Cuánto tiempo tienes?">
           {TIME_OPTIONS.map((minutes) => (
-            <button
+            <Pill
               key={minutes}
-              type="button"
-              className={styles.timeChip}
-              aria-pressed={maxMinutes === minutes}
+              selected={maxMinutes === minutes}
               onClick={() => setMaxMinutes(maxMinutes === minutes ? null : minutes)}
             >
               {minutes} min
-            </button>
+            </Pill>
           ))}
         </div>
       )}
@@ -171,7 +188,7 @@ export function HomeScreen() {
 
       {install && (
         <Button variant="secondary" block onClick={install}>
-          <span aria-hidden="true">📲</span> Instalar la app
+          <Icon name="smartphone" size={20} /> Instalar la app
         </Button>
       )}
     </Screen>

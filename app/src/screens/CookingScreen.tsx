@@ -1,7 +1,7 @@
 // Modo cocina: un paso a la vez en tipografía grande (RF-11), controlado por cualquier canal a
 // través del bus de comandos (RF-12).
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Step } from '@chef/shared';
 import { AssistantPanel } from '../assistant/AssistantPanel';
@@ -31,9 +31,27 @@ import { clearAdaptedRecipe, useRecipe } from '../core/recipes';
 import { output, profileService, useProfile } from '../core/services';
 import { ChannelStatus } from '../input';
 import { useVoiceSubstitution } from '../personalization/useVoiceSubstitution';
-import { Button, Card, Chip, IconButton, Screen } from '../ui';
-import { formatDuration, recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import { Button, Card, Chip, cx, Icon, IconButton, ProgressBar, Screen } from '../ui';
+import { formatDuration } from '../ui/labels';
+import styles from './cookingScreen.module.css';
+
+const LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+
+/** Horizontal en teléfono: el temporizador del paso pasa a la columna de controles. */
+function useLandscape(): boolean {
+  const [landscape, setLandscape] = useState(
+    () => typeof matchMedia === 'function' && matchMedia(LANDSCAPE_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const query = matchMedia(LANDSCAPE_QUERY);
+    const update = () => setLandscape(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return landscape;
+}
 
 function StepTimerControl({ step }: { step: Step }) {
   useTimers((state) => state.running);
@@ -44,7 +62,8 @@ function StepTimerControl({ step }: { step: Step }) {
   if (running) {
     return (
       <Chip tone="timer" className={styles.timerRunning}>
-        ⏱ {running.name} · {formatDuration(remainingSeconds(running, now))}
+        <Icon name="timer" size={22} />
+        {running.name} · {formatDuration(remainingSeconds(running, now))}
       </Chip>
     );
   }
@@ -52,10 +71,11 @@ function StepTimerControl({ step }: { step: Step }) {
     <Button
       variant="timer"
       block
+      icon="timer"
+      className={styles.timerButton}
       onClick={() => commandBus.emit({ type: 'startTimer', name: step.timerName }, 'touch')}
     >
-      <span aria-hidden="true">⏱</span> Iniciar {step.timerName} ·{' '}
-      {formatDuration(step.timerSeconds)}
+      Iniciar {step.timerName} · {formatDuration(step.timerSeconds)}
     </Button>
   );
 }
@@ -67,6 +87,7 @@ export function CookingScreen() {
   const { status, recipe, original, isAdapted } = useRecipe(recipeId);
   const scaling = useServings(recipeId, recipe, isAdapted);
   const shownAt = useRef(0);
+  const landscape = useLandscape();
 
   useWakeLock();
 
@@ -204,7 +225,7 @@ export function CookingScreen() {
 
   if (!recipe || !step) {
     return (
-      <Screen title="Modo cocina" background="cork">
+      <Screen title="Modo cocina" background="cream">
         <h1 className="visually-hidden">Modo cocina</h1>
         <p role={status === 'loading' ? 'status' : 'alert'}>
           {status === 'loading' ? 'Cargando receta…' : 'No encontré esta receta.'}
@@ -216,107 +237,126 @@ export function CookingScreen() {
 
   const ingredients = stepIngredients(step, recipe.ingredients);
   const cheer = encouragement(nav.index, nav.total);
+  const timerControl = <StepTimerControl step={step} />;
 
+  // El diseño ocupa toda la pantalla: cabecera arriba, contenido que se desplaza y controles
+  // fijos abajo (en horizontal, una columna a la derecha).
   return (
-    <Screen
-      title={`Paso ${step.number} · ${recipe.name}`}
-      background="cork"
-      fixed
-      header={
-        <div className={styles.cookingHeader}>
-          <div className={styles.cookingTopBar}>
-            <IconButton aria-label="Salir del modo cocina" onClick={() => navigate('/')}>
-              ✕
-            </IconButton>
+    <Screen title={`Paso ${step.number} · ${recipe.name}`} background="cream">
+      <div className={styles.layout}>
+        <header className={styles.head}>
+          <div className={styles.topBar}>
+            <IconButton aria-label="Salir del modo cocina" icon="x" onClick={() => navigate('/')} />
             <ChannelStatus />
           </div>
+          <div className={styles.progressRow}>
+            <span className={styles.progressLabel}>
+              Paso {step.number} de {nav.total}
+            </span>
+            {cheer && <span className={styles.cheer}>{cheer}</span>}
+          </div>
+          <ProgressBar value={step.number} max={nav.total} label="Progreso de la receta" />
           <TimerBar />
+        </header>
+
+        <div className={styles.body}>
+          <h1 className="visually-hidden">{recipe.name}</h1>
+          <Card pinned key={step.number} className={styles.stepCard}>
+            <div className={styles.stepHeader}>
+              <span className={styles.stepNumber} aria-hidden="true">
+                {step.number}
+              </span>
+              <span className={styles.recipeName}>{recipe.name}</span>
+              <Icon name="cooking-pot" size={32} className={styles.potIcon} />
+            </div>
+            <p className={styles.stepText}>{step.text}</p>
+            {step.readyCue && (
+              <p className={styles.readyCue}>
+                <Icon name="sparkles" size={22} />
+                <span>{step.readyCue}</span>
+              </p>
+            )}
+            {step.warning && (
+              <p className={styles.warning}>
+                <Icon name="triangle-alert" size={22} />
+                <span>Cuidado: {step.warning}</span>
+              </p>
+            )}
+            {!landscape && timerControl}
+            {ingredients.length > 0 && (
+              <ul className={styles.stepIngredients} aria-label="Ingredientes de este paso">
+                {ingredients.map((ingredient) => (
+                  <li key={ingredient.id}>
+                    <Chip>
+                      {ingredient.quantity > 0 && `${ingredient.quantity} ${ingredient.unit} `}
+                      {ingredient.name}
+                    </Chip>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {scaling.scaledOnly ? (
+              <Chip tone="have" className={styles.noteChip}>
+                Para {recipe.servings} porciones
+              </Chip>
+            ) : (
+              isAdapted && (
+                <Chip tone="have" className={styles.noteChip}>
+                  Receta adaptada
+                </Chip>
+              )
+            )}
+            {nav.paused && (
+              <p role="status" className={styles.paused}>
+                <Icon name="pause" size={20} />
+                <span>En pausa. Los temporizadores esperan hasta que continúes.</span>
+              </p>
+            )}
+          </Card>
+
+          <AssistantPanel recipe={recipe} step={step} />
         </div>
-      }
-      footer={
-        <>
-          <div className={styles.navRow}>
-            <IconButton
+
+        <footer className={styles.dock}>
+          <div className={styles.controls}>
+            {landscape && <div className={styles.timerSlot}>{timerControl}</div>}
+            <Button
+              className={cx(styles.control, styles.prev)}
               aria-label="Paso anterior"
-              size={64}
+              icon="arrow-left"
               disabled={nav.isFirst}
               onClick={() => commandBus.emit({ type: 'previous' }, 'touch')}
             >
-              ←
-            </IconButton>
-            <div className={styles.navMiddle}>
-              <IconButton
-                aria-label="Repetir paso"
-                onClick={() => commandBus.emit({ type: 'repeat' }, 'touch')}
-              >
-                🔁
-              </IconButton>
-              <IconButton
-                aria-label={nav.paused ? 'Continuar' : 'Pausar'}
-                onClick={() => commandBus.emit({ type: nav.paused ? 'resume' : 'pause' }, 'touch')}
-              >
-                {nav.paused ? '▶️' : '⏸️'}
-              </IconButton>
-            </div>
-            <IconButton
+              Anterior
+            </Button>
+            <Button
+              className={cx(styles.control, styles.repeat)}
+              aria-label="Repetir paso"
+              icon="rotate-ccw"
+              onClick={() => commandBus.emit({ type: 'repeat' }, 'touch')}
+            >
+              <span className={styles.controlText}>Repetir</span>
+            </Button>
+            <Button
+              className={cx(styles.control, styles.pause)}
+              aria-label={nav.paused ? 'Continuar' : 'Pausar'}
+              icon={nav.paused ? 'play' : 'pause'}
+              onClick={() => commandBus.emit({ type: nav.paused ? 'resume' : 'pause' }, 'touch')}
+            >
+              <span className={styles.controlText}>{nav.paused ? 'Continuar' : 'Pausar'}</span>
+            </Button>
+            <Button
+              className={cx(styles.control, styles.next)}
               aria-label={nav.isLast ? 'Terminar receta' : 'Paso siguiente'}
-              variant="primary"
-              size={64}
               onClick={() => commandBus.emit({ type: 'next' }, 'touch')}
             >
-              {nav.isLast ? '✓' : '→'}
-            </IconButton>
+              {nav.isLast ? 'Terminar receta' : 'Siguiente'}
+              <Icon name={nav.isLast ? 'check' : 'arrow-right'} size={20} />
+            </Button>
           </div>
-          <p className={styles.channelHint}>
-            <span aria-hidden="true">🎙️</span> voz · <span aria-hidden="true">✋</span> gesto ·
-            toque — lo que prefieras
-          </p>
-        </>
-      }
-    >
-      <h1 className="visually-hidden">{recipe.name}</h1>
-      <Card pinned key={step.number} className={styles.stepCard}>
-        <div className={styles.stepHeader}>
-          <span className={styles.stepNumber} aria-hidden="true">
-            {step.number}
-          </span>
-          <span className={styles.stepCount}>
-            Paso {step.number} de {nav.total}
-            {cheer && <span className={styles.cheer}>{cheer} 🎉</span>}
-          </span>
-          <span className={styles.recipeArt} aria-hidden="true">
-            {recipeArt(recipe.id)}
-          </span>
-        </div>
-        <p className={styles.stepText}>{step.text}</p>
-        {step.warning && <p className={styles.warning}>⚠️ {step.warning}</p>}
-        {step.readyCue && <p className={styles.readyCue}>✨ {step.readyCue}</p>}
-        <StepTimerControl step={step} />
-        {ingredients.length > 0 && (
-          <ul className={styles.stepIngredients} aria-label="Ingredientes de este paso">
-            {ingredients.map((ingredient) => (
-              <li key={ingredient.id}>
-                <Chip>
-                  {ingredient.quantity > 0 && `${ingredient.quantity} ${ingredient.unit} `}
-                  {ingredient.name}
-                </Chip>
-              </li>
-            ))}
-          </ul>
-        )}
-        {scaling.scaledOnly ? (
-          <Chip tone="have">Para {recipe.servings} porciones</Chip>
-        ) : (
-          isAdapted && <Chip tone="have">Receta adaptada</Chip>
-        )}
-        {nav.paused && (
-          <p role="status" className={styles.paused}>
-            ⏸️ En pausa. Los temporizadores esperan hasta que continúes.
-          </p>
-        )}
-      </Card>
-
-      <AssistantPanel recipe={recipe} step={step} />
+          <p className={styles.channelHint}>voz · gesto · toque — lo que prefieras</p>
+        </footer>
+      </div>
     </Screen>
   );
 }
