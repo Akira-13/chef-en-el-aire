@@ -20,6 +20,8 @@ import {
   type DietaryConstraints,
   type ExplainRequest,
   type ExplainResponse,
+  type IntentRequest,
+  type IntentResponse,
   type Recipe,
   type RecipeChange,
   type Step,
@@ -27,8 +29,15 @@ import {
 } from '@chef/shared';
 import { getRecipe } from '../data/recipes';
 import { AssistantUnavailableError, type ProviderSelector } from '../llm/ProviderSelector';
-import { parseAdaptation, parseAnswer, parseExplanation } from './parser';
-import { buildAdaptPrompt, buildAskPrompt, buildExplainPrompt, maxSentences } from './prompts';
+import { parseAdaptation, parseAnswer, parseExplanation, parseIntent } from './parser';
+import {
+  buildAdaptPrompt,
+  buildAskPrompt,
+  buildExplainPrompt,
+  buildIntentPrompt,
+  maxSentences,
+} from './prompts';
+import { COMMAND_TYPES, SCREEN_IDS } from './schemas';
 
 const unavailable: AssistantUnavailable = {
   status: 'unavailable',
@@ -111,6 +120,18 @@ const explainRequestSchema = z.object({
   constraints: constraintsSchema.optional(),
   stepView: stepViewSchema.optional(),
 });
+
+const intentRequestSchema = z.object({
+  text: z.string().trim().min(1).max(300),
+  screen: z.enum(SCREEN_IDS),
+  allowed: z.array(z.enum(COMMAND_TYPES)).max(COMMAND_TYPES.length),
+  stepNumber: z.number().int().positive().optional(),
+  suggestions: z.array(z.string().trim().min(1).max(100)).max(5).optional(),
+});
+
+// Una intención lenta ya no sirve (RNF-01): límite propio, más corto que el de la configuración.
+const INTENT_TIMEOUT_MS = 3500;
+const INTENT_OPTIONS = { json: true, temperature: 0, maxTokens: 150 } as const;
 
 // Respuestas cortas: la voz las lee en voz alta y RNF-03 pide ≤ 8 s con el proveedor remoto.
 const ANSWER_OPTIONS = { json: true, temperature: 0.3, maxTokens: 400 } as const;
@@ -314,6 +335,43 @@ export function createAssistantRouter(getSelector: () => ProviderSelector): Rout
       if (!(error instanceof AssistantUnavailableError))
         console.error('[assistant] /explain', error);
       sendUnavailable(res);
+    }
+  });
+
+  // Último recurso para una frase que ninguna regla local reconoció: el modelo la traduce a un
+  // comando permitido en la pantalla. Lo que no valida es "none" y la interfaz la trata como
+  // pregunta; si ningún proveedor responde es "unavailable" y todo sigue con las reglas.
+  router.post('/intent', async (req, res) => {
+    const parsed = intentRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      reject(res, '/intent', 400, 'Pedido de intención inválido', parsed.error.issues);
+      return;
+    }
+    const request: IntentRequest = parsed.data;
+    // `confirm` nunca sale de aquí (CA-06.2), así que sin otra opción no vale la pena preguntar.
+    if (request.allowed.every((type) => type === 'confirm')) {
+      const none: IntentResponse = { status: 'none' };
+      res.json(none);
+      return;
+    }
+
+    try {
+      const prompt = buildIntentPrompt(request);
+      // La respuesta cruda sale del selector: un JSON roto es "none", no una falla del proveedor
+      // que haga esperar al alterno otros 3,5 s.
+      const { value } = await getSelector().run(
+        (llm, signal) =>
+          llm.complete(prompt.user, { system: prompt.system, ...INTENT_OPTIONS, signal }),
+        { timeoutMs: INTENT_TIMEOUT_MS },
+      );
+      const command = parseIntent(value, request.allowed);
+      const body: IntentResponse = command ? { status: 'ok', command } : { status: 'none' };
+      res.json(body);
+    } catch (error) {
+      if (!(error instanceof AssistantUnavailableError))
+        console.error('[assistant] /intent', error);
+      const body: IntentResponse = { status: 'unavailable' };
+      res.status(503).json(body);
     }
   });
 

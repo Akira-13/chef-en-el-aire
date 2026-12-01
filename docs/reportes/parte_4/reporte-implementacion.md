@@ -154,14 +154,20 @@ Estado en `main` al corte:
 - ✅ `PublishRecipeButton` montado en el panel de adaptación.
 - ✅ El asistente usa la emoción inferida reciente.
 - ✅ Arquitectura C4 con la Comunidad: [arquitectura-c4.md](arquitectura-c4.md).
-- ✅ Medición de latencia del asistente con umbrales por proveedor (22/11/2026):
+- ✅ Medición de latencia del asistente con umbrales por proveedor (01/12/2026; Ollama con `llama3.2:3b` en CPU):
 
 | Proveedor | Ruta | Pedidos | Fallas | p50 | p90 | Umbral | Resultado |
 |---|---|---|---|---|---|---|---|
-| Remoto | `ask` | 20 | 0 | 1,8 s | 2,3 s | 8 s | ✅ |
-| Remoto | `adapt` | 5 | 0 | 4,6 s | 5,0 s | 8 s | ✅ |
-| Ollama | `ask` | 20 | 9 | 6,4 s | 7,3 s | 15 s | ✅ |
+| Remoto | `ask` | 20 | 0 | 1,9 s | 2,3 s | 8 s | ✅ |
+| Remoto | `adapt` | 5 | 0 | 5,0 s | 7,9 s | 8 s | ✅ |
+| Remoto | `intent` | 20 | 0 | 0,8 s | 1,4 s | 3 s | ✅ |
+| Ollama | `ask` | 20 | 0 | 4,0 s | 5,6 s | 15 s | ✅ |
 | Ollama | `adapt` | 5 | 5 | — | — | 15 s | ❌ |
+| Ollama | `intent` | 20 | 0 | 0,8 s | 1,2 s | 3,5 s | ✅ |
+
+- **`intent`:** es el último recurso para una frase que ninguna regla local reconoce, así que su umbral es más estricto (RNF-01). El p90 remoto queda en 1,4 s, por debajo de los 3 s; aun así los comandos frecuentes siguen yendo por reglas y la ruta tiene su propio tiempo límite de 3,5 s.
+- **Corrección de Ollama en `ask` (22/11: 9 fallas de 20):** el límite general de 8 s cortaba respuestas que el modelo local sí terminaba (p50 de 6,4 s). Ahora Ollama tiene su propio límite de 15 s, el mismo de su umbral (`tiempos_limite_ms` en `server/llm.config.json`), y las 20 respuestas llegan.
+- **`adapt` con Ollama sigue ❌, y no es por un error de formato:** al darle tiempo, `llama3.2:3b` devuelve un JSON que valida con zod y sin alérgenos, pero tarda unos 69 s en generar la receta completa (1.277 tokens a unos 18 tokens/s en CPU, con un prompt de unos 1.700). El resultado no es alcanzable en 15 s con este hardware: el cuello de botella es la salida, no el tamaño del prompt. No se relajó ninguna validación de alérgenos; si no responde a tiempo, el asistente contesta "no disponible" y la receta ofrece los sustitutos del recetario, que se calculan en el dispositivo (RF-10). Con GPU o un modelo más pequeño se puede subir `tiempos_limite_ms.ollama` a la medida.
 
 ## 6. Pruebas de usabilidad
 

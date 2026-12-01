@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { toRawRecipe } from '@chef/shared';
 import { getRecipe } from '../data/recipes';
-import { AdaptationParseError, parseAdaptation, parseAnswer, parseExplanation } from './parser';
+import {
+  AdaptationParseError,
+  parseAdaptation,
+  parseAnswer,
+  parseExplanation,
+  parseIntent,
+} from './parser';
 
 const original = getRecipe('REC-008')!;
 
@@ -165,5 +171,47 @@ describe('parseExplanation', () => {
   it('lanza si falta la pista de listo (CA-10.2)', () => {
     expect(() => parseExplanation('{"explicacion":"x"}')).toThrow(AdaptationParseError);
     expect(() => parseExplanation('nada')).toThrow(AdaptationParseError);
+  });
+});
+
+describe('parseIntent', () => {
+  const allowed = ['openProfile', 'openRecipe', 'confirm', 'startTimer'] as const;
+
+  it('devuelve el comando válido y permitido (RF-24)', () => {
+    expect(parseIntent('{"comando":{"type":"openProfile"}}', [...allowed])).toEqual({
+      type: 'openProfile',
+    });
+  });
+
+  it('acepta el JSON dentro de una cerca de código y descarta campos nulos', () => {
+    const text =
+      '```json\n{"comando":{"type":"openRecipe","name":"ají de gallina","position":null}}\n```';
+    expect(parseIntent(text, [...allowed])).toEqual({
+      type: 'openRecipe',
+      name: 'ají de gallina',
+    });
+  });
+
+  it('devuelve null si el modelo responde que no hay comando', () => {
+    expect(parseIntent('{"comando":null}', [...allowed])).toBeNull();
+  });
+
+  it('devuelve null si el JSON está roto', () => {
+    expect(parseIntent('{"comando": {"type": "openPro', [...allowed])).toBeNull();
+    expect(parseIntent('no sé', [...allowed])).toBeNull();
+  });
+
+  it('devuelve null si el tipo no existe o faltan campos obligatorios', () => {
+    expect(parseIntent('{"comando":{"type":"borrarTodo"}}', [...allowed])).toBeNull();
+    expect(parseIntent('{"comando":{"type":"openRecipe"}}', [...allowed])).toBeNull();
+    expect(parseIntent('{"comando":{"type":"openRecipe","position":0}}', [...allowed])).toBeNull();
+  });
+
+  it('devuelve null si el tipo no está en la lista permitida de la pantalla', () => {
+    expect(parseIntent('{"comando":{"type":"startTimer"}}', ['openProfile'])).toBeNull();
+  });
+
+  it('nunca devuelve confirm, aunque esté permitido (CA-06.2)', () => {
+    expect(parseIntent('{"comando":{"type":"confirm"}}', [...allowed])).toBeNull();
   });
 });

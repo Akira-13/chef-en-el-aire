@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LATENCY_THRESHOLDS_MS, judge, percentile, summarize } from './latencyStats';
+import {
+  INTENT_THRESHOLDS_MS,
+  LATENCY_THRESHOLDS_MS,
+  judge,
+  percentile,
+  summarize,
+} from './latencyStats';
 
 describe('percentile', () => {
   it('usa el método del rango más cercano sobre las muestras ordenadas', () => {
@@ -61,5 +67,25 @@ describe('judge (RNF-03)', () => {
 
   it('informa el umbral aplicado', () => {
     expect(judge('ollama', summarize([1000]))).toMatchObject({ thresholdMs: 15000, pass: true });
+  });
+});
+
+describe('judge de la intención (RNF-01)', () => {
+  it('usa un umbral propio de 3 s con el proveedor remoto', () => {
+    expect(INTENT_THRESHOLDS_MS.remoto).toBe(3000);
+    expect(judge('remoto', summarize([2000, 3000]), 'intent').pass).toBe(true);
+    expect(judge('remoto', summarize([2000, 3001]), 'intent').pass).toBe(false);
+  });
+
+  it('con Ollama el umbral es el tiempo límite de la ruta, 3,5 s', () => {
+    expect(judge('ollama', summarize([3500]), 'intent')).toMatchObject({
+      thresholdMs: 3500,
+      pass: true,
+    });
+    expect(judge('ollama', summarize([3501]), 'intent').pass).toBe(false);
+  });
+
+  it('sin ruta sigue usando el umbral general', () => {
+    expect(judge('remoto', summarize([7000]), 'ask').pass).toBe(true);
   });
 });

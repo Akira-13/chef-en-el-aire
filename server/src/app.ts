@@ -12,11 +12,14 @@ import { loadConfig } from './config';
 import { getRecipe, getRecipes } from './data/recipes';
 import type { LLMProvider } from './llm/LLMProvider';
 import { createSelector } from './llm/ProviderSelector';
+import { securityHeaders } from './securityHeaders';
 
 const APP_DIST = fileURLToPath(new URL('../../app/dist', import.meta.url));
 
 export interface AppOptions {
   serveApp?: boolean;
+  /** Carpeta de la PWA compilada; por defecto `app/dist`. Las pruebas usan una temporal. */
+  appDist?: string;
   /** Proveedores de LLM que reemplazan a los reales; las pruebas inyectan proveedores falsos. */
   providers?: Partial<Record<LLMProviderId, LLMProvider>>;
   /** Destino del registro de qué proveedor respondió; por defecto, la consola. */
@@ -27,6 +30,7 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions = {}) {
   const app = express();
+  app.use(securityHeaders);
   app.use(express.json({ limit: '1mb' }));
 
   // Se crea al primer uso: leer o sembrar el archivo no ocurre al importar ni al arrancar.
@@ -73,18 +77,19 @@ export function createApp(options: AppOptions = {}) {
     res.status(404).json({ error: 'Ruta no encontrada' });
   });
 
+  const appDist = options.appDist ?? APP_DIST;
   if (options.serveApp) {
-    if (!existsSync(APP_DIST)) {
+    if (!existsSync(appDist)) {
       throw new Error('No existe app/dist: ejecuta `npm run build` antes de `npm start`.');
     }
-    app.use(express.static(APP_DIST));
+    app.use(express.static(appDist));
     // Cualquier otra ruta GET es de la PWA (rutas del lado del cliente).
     app.use((req, res, next) => {
       if (req.method !== 'GET') {
         next();
         return;
       }
-      res.sendFile('index.html', { root: APP_DIST });
+      res.sendFile('index.html', { root: appDist });
     });
   }
 

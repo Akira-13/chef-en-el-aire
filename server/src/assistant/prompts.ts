@@ -4,12 +4,15 @@
 
 import {
   ALLERGEN_LABELS,
+  COMMAND_LABELS,
   toRawRecipe,
   type AdaptRequest,
   type AskRequest,
   type DietaryConstraints,
+  type CommandType,
   type ExplainRequest,
   type Feeling,
+  type IntentRequest,
   type Recipe,
   type SkillLevel,
   type Step,
@@ -162,4 +165,63 @@ Reglas:
 export function buildExplainPrompt(recipe: Recipe, step: Step, request: ExplainRequest): Prompt {
   const user = [...describeUser(request), ...describeStep(recipe, step)].join('\n');
   return { system: explainSystem(request.skillLevel), user };
+}
+
+const INTENT_SYSTEM = `Traduces lo que dice el usuario de una app de cocina a UN comando de la lista.
+
+Responde SOLO con un objeto JSON, sin texto antes ni después: { "comando": <comando> } o { "comando": null }.
+
+Reglas:
+- Elige únicamente un comando de la lista; copia su "type" tal cual.
+- Si la frase es una pregunta de cocina o no pide ninguna de esas acciones, responde { "comando": null }.
+- No inventes datos: usa solo lo que dijo el usuario.`;
+
+// Campos que lleva cada comando además de "type". Los que no aparecen no llevan ninguno.
+const COMMAND_FIELDS: Partial<Record<CommandType, string>> = {
+  startTimer: '"name"?: texto',
+  stopTimer: '"name"?: texto',
+  queryTimer: '"name"?: texto',
+  substitute: '"ingredient": texto',
+  ask: '"question": texto',
+  search: '"query": texto',
+  addPantry: '"items": [texto]',
+  rate: '"value": "up" | "down"',
+  feeling: '"feeling": "nervous" | "tired" | "confused" | "happy"',
+  lockGestures: '"seconds"?: número',
+  setServings: '"servings": número',
+  comment: '"text": texto',
+  openRecipe: '"name"?: nombre de la receta, "position"?: número desde 1',
+  setName: '"name": texto',
+  allergy: '"action": "add" | "remove", "allergen": texto',
+  setPreference:
+    '"key": "fontSize" | "contrast" | "verbosity" | "speech" | "volume", "value": texto',
+  setAlias: '"alias": texto',
+};
+
+/**
+ * Prompt corto para traducir una frase libre a un comando. `confirm` nunca se ofrece al modelo:
+ * desbloquearía un alérgeno y solo lo puede dar el usuario por voz (CA-06.2).
+ */
+export function buildIntentPrompt(request: IntentRequest): Prompt {
+  const commands = request.allowed
+    .filter((type) => type !== 'confirm')
+    .map((type) => {
+      const fields = COMMAND_FIELDS[type];
+      return `- { "type": "${type}"${fields ? `, ${fields}` : ''} }: ${COMMAND_LABELS[type]}`;
+    });
+  const user = [
+    `Pantalla: ${request.screen}`,
+    ...(request.stepNumber ? [`Paso actual: ${request.stepNumber}`] : []),
+    ...(request.suggestions?.length
+      ? [
+          'Sugerencias en pantalla, en orden (para "la segunda" o "la de pollo" usa openRecipe con "position"):',
+          ...request.suggestions.map((name, i) => `${i + 1}. ${name}`),
+        ]
+      : []),
+    'Comandos permitidos:',
+    ...commands,
+    '',
+    `Frase del usuario: ${request.text.trim()}`,
+  ].join('\n');
+  return { system: INTENT_SYSTEM, user };
 }

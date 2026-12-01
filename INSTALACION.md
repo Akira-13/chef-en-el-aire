@@ -23,14 +23,23 @@ npm run dev
 - App: http://localhost:5173
 - API: http://localhost:3001 (la app le redirige `/api`)
 
+Para probar la versión compilada (la PWA con su service worker) con la API aparte, deja el servidor en el puerto 3001 y abre la vista previa de Vite, que también le redirige `/api`:
+
+```bash
+npm run dev -w @chef/server           # API en :3001
+npm run build && npm run preview -w @chef/app   # PWA compilada en http://localhost:4173
+```
+
 ## Probar en el teléfono
 
 La cámara, el micrófono, la instalación de la PWA y el modo sin conexión requieren HTTPS. Con el túnel, el teléfono abre la app por una URL `https://….trycloudflare.com`:
 
 ```bash
-npm run demo                                  # compila la app y sirve todo en :3000
+npm run demo                                  # compila la app y sirve API y PWA en :3000
 cloudflared tunnel --url http://localhost:3000
 ```
+
+`npm run demo` sirve la API y la PWA desde un solo origen en el puerto **3000** (el servidor de desarrollo usa el 3001). Por eso un solo túnel basta.
 
 Para desarrollar con recarga en caliente desde el teléfono, deja `npm run dev` corriendo y abre el túnel a `http://localhost:5173`.
 
@@ -39,11 +48,19 @@ Para desarrollar con recarga en caliente desde el teléfono, deja `npm run dev` 
 El proveedor de LLM se elige en `server/llm.config.json`, sin tocar la interfaz:
 
 ```json
-{ "llm": { "principal": "remoto", "alterno": "ollama", "tiempo_limite_ms": 8000 } }
+{
+  "llm": {
+    "principal": "remoto",
+    "alterno": "ollama",
+    "tiempo_limite_ms": 8000,
+    "tiempos_limite_ms": { "ollama": 15000 }
+  }
+}
 ```
 
 - `principal` y `alterno` son `remoto` (DeepSeek) u `ollama`. Si el principal falla, expira o devuelve una respuesta que no se puede interpretar, se prueba el alterno.
 - `tiempo_limite_ms` es el límite de cada intento. Si los dos proveedores fallan, el asistente responde "no disponible" y la receta original sigue usable.
+- `tiempos_limite_ms` (opcional) da un límite propio a un proveedor. Por defecto Ollama espera 15 s, porque un modelo local en CPU tarda más que el remoto.
 - La configuración se lee en cada pedido: cambiar el archivo no exige reiniciar el servidor.
 
 Las claves y los modelos van en `server/.env` (a partir de `server/.env.example`). La clave nunca llega al navegador.
@@ -99,7 +116,14 @@ curl -X POST localhost:3001/api/assistant/explain -H 'Content-Type: application/
   -d '{"recipeId":"REC-008","stepNumber":4,"skillLevel":"novato","constraints":{"allergies":["mani"],"dinerRestrictions":[],"diet":"omnivora"}}'
 ```
 
-Si la respuesta de `ask` o `explain` nombra un alérgeno del perfil, trae `allergenWarnings`. Si ningún proveedor responde, las tres rutas devuelven `503` con `{"status":"unavailable","message":"El asistente no está disponible, sigues con la receta original."}`; la app muestra ese aviso y, en la pantalla de la receta, ofrece los sustitutos del recetario que no necesitan al asistente.
+Traducir una frase libre a un comando de la pantalla (`/intent`). Es el último recurso cuando ninguna regla local reconoce lo que dijo la persona. `allowed` lista los comandos válidos en esa pantalla y `suggestions`, opcional, los nombres de las 3 sugerencias del Inicio para resolver "la de pollo". Responde `{"status":"ok","command":{"type":"openProfile"}}`; si la frase no corresponde a ninguna acción permitida, `{"status":"none"}`; y si ningún proveedor responde en 3,5 s, `503` con `{"status":"unavailable"}`. `confirm` nunca sale de esta ruta, porque desbloquearía un alérgeno:
+
+```bash
+curl -X POST localhost:3001/api/assistant/intent -H 'Content-Type: application/json' \
+  -d '{"text":"llévame a mi perfil","screen":"home","allowed":["openProfile","goHome","openRecipe"]}'
+```
+
+Si la respuesta de `ask` o `explain` nombra un alérgeno del perfil, trae `allergenWarnings`. Si ningún proveedor responde, las rutas `adapt`, `ask` y `explain` devuelven `503` con `{"status":"unavailable","message":"El asistente no está disponible, sigues con la receta original."}`; la app muestra ese aviso y, en la pantalla de la receta, ofrece los sustitutos del recetario que no necesitan al asistente.
 
 ## Comunidad
 
@@ -120,15 +144,30 @@ Si el archivo no existe, el servidor lo crea con dos publicaciones de ejemplo la
 
 Hazlo con el servidor detenido: mientras corre, mantiene las publicaciones en memoria y volvería a escribir el archivo en el siguiente cambio. Si el archivo se daña, el servidor lo aparta como `community.json.dañado-<marca de tiempo>` y empieza de nuevo con las publicaciones de ejemplo.
 
+## Cabeceras de seguridad
+
+Todas las respuestas del servidor (la API y, con `npm run demo`, también la PWA) llevan estas cabeceras. Se aplican en `server/src/securityHeaders.ts` y, para el despliegue en Vercel, en `headers` de `vercel.json`:
+
+| Cabecera                       | Valor                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `Content-Security-Policy`      | `default-src 'self'`; scripts `'self' 'wasm-unsafe-eval'` (MediaPipe compila wasm); `worker-src` y `media-src` `'self' blob:`; `img-src` `'self' data: blob:`; `connect-src 'self'`; estilos `'self' 'unsafe-inline'`; `frame-ancestors 'none'` |
+| `Cross-Origin-Opener-Policy`   | `same-origin`                                                                  |
+| `X-Content-Type-Options`       | `nosniff`                                                                      |
+| `Referrer-Policy`              | `strict-origin-when-cross-origin`                                              |
+| `Permissions-Policy`           | `camera=(self), microphone=(self)`                                             |
+| `Strict-Transport-Security`    | Solo en Vercel (`vercel.json`), que sirve HTTPS; el servidor local no la envía |
+
+Si agregas un recurso de otro origen (una fuente, un script, una API), la política lo bloquea: súmalo a la lista de `securityHeaders.ts` y de `vercel.json`. Las violaciones aparecen en la consola del navegador como `Refused to …`. Comprueba las cabeceras con `curl -I localhost:3000/` tras `npm run demo`.
+
 ## Medir la latencia del asistente
 
 ```bash
 npm run measure:llm -w @chef/server
 ```
 
-El script manda 20 preguntas a `/api/assistant/ask` y 5 adaptaciones a `/api/assistant/adapt`, primero con el proveedor remoto (si hay `DEEPSEEK_API_KEY`) y luego con Ollama (si responde en `OLLAMA_URL`). En cada pasada usa solo ese proveedor, sin respaldo. Imprime p50, p90 y máximo, y compara el p90 con el umbral: 8 s para el remoto y 15 s para Ollama.
+El script manda 20 preguntas a `/api/assistant/ask`, 5 adaptaciones a `/api/assistant/adapt` y 20 frases a `/api/assistant/intent`, primero con el proveedor remoto (si hay `DEEPSEEK_API_KEY`) y luego con Ollama (si responde en `OLLAMA_URL`). En cada pasada usa solo ese proveedor, sin respaldo. Imprime p50, p90 y máximo, y compara el p90 con el umbral: 8 s para el remoto y 15 s para Ollama; en `intent`, que es el último recurso, 3 s para el remoto y 3,5 s para Ollama.
 
-- **Llama a un servicio externo de pago:** cada ejecución consume 25 pedidos a DeepSeek, que pueden costar dinero. Ejecútalo a mano y solo cuando lo necesites.
+- **Llama a un servicio externo de pago:** cada ejecución consume 45 pedidos a DeepSeek, que pueden costar dinero. Ejecútalo a mano y solo cuando lo necesites.
 - **No forma parte de `npm run check`.**
 - El resultado se guarda en `server/.data/llm-latency-<fecha>.json`. Termina con código de error si algún umbral no se cumple o si no se pudo medir ningún proveedor.
 
