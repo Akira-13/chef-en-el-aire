@@ -6,7 +6,7 @@ import { useRef, useState, type ReactElement } from 'react';
 import { useCommands } from '../core/commandBus';
 import { getCommandContext } from '../core/commandContext';
 import { output, useProfile } from '../core/services';
-import { Button } from '../ui';
+import { Button, cx, Icon, Notice } from '../ui';
 import { AliasField, saveAlias } from './AliasField';
 import { suggestAlias } from './format';
 import { publishPost, type ActionResult } from './outbox';
@@ -91,17 +91,21 @@ export function ShareAchievementButton({
 
   if (phase === 'sent' || phase === 'pending') {
     return (
-      <p className={styles.notice} role="status">
+      <Notice
+        role="status"
+        className={cx(styles.shareStatus, phase === 'sent' && styles.shareSent)}
+      >
+        <Icon name={phase === 'sent' ? 'circle-check' : 'clock'} size={24} />
         {phase === 'sent'
-          ? '✅ Compartido en la Comunidad.'
-          : '⏳ Pendiente: se compartirá al volver la conexión.'}
-      </p>
+          ? 'Compartido en la Comunidad.'
+          : 'Pendiente: se compartirá al volver la conexión.'}
+      </Notice>
     );
   }
 
   if (phase === 'alias') {
     return (
-      <div className={styles.preview}>
+      <div className={cx(styles.preview, styles.previewPlain)}>
         <p>En la Comunidad solo se verá tu alias, el plato y tu valoración.</p>
         <AliasField
           value={draftAlias}
@@ -111,9 +115,9 @@ export function ShareAchievementButton({
             setAliasError(undefined);
           }}
         />
-        <div className={styles.actions}>
+        <div className={styles.formActions}>
           <Button onClick={confirmAlias}>Compartir</Button>
-          <Button variant="ghost" onClick={() => setPhase('idle')}>
+          <Button variant="ghost" className={styles.cancelChip} onClick={() => setPhase('idle')}>
             Cancelar
           </Button>
         </div>
@@ -122,8 +126,14 @@ export function ShareAchievementButton({
   }
 
   return (
-    <Button variant="secondary" block disabled={phase === 'sending'} onClick={start}>
-      🎉 Compartir mi logro en la Comunidad
+    <Button
+      variant="secondary"
+      icon="party-popper"
+      block
+      disabled={phase === 'sending'}
+      onClick={start}
+    >
+      Compartir mi logro en la Comunidad
     </Button>
   );
 }
