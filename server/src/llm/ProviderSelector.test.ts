@@ -142,4 +142,15 @@ describe('ProviderSelector', () => {
     );
     expect((await s.run(task)).value).toBe('local');
   });
+
+  it('permite un tiempo límite propio más corto que el de la configuración (RNF-01)', async () => {
+    const { selector: s } = selector(
+      { remoto: hangs('remoto'), ollama: answers('ollama', 'alterno') },
+      { ...config, timeoutMs: 5000 },
+    );
+    const startedAt = performance.now();
+    const result = await s.run(task, { timeoutMs: 30 });
+    expect(result.provider).toBe('ollama');
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+  });
 });

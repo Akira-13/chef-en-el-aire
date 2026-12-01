@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { AdaptRequest, AskRequest, DietaryConstraints, ExplainRequest } from '@chef/shared';
+import type {
+  AdaptRequest,
+  AskRequest,
+  DietaryConstraints,
+  ExplainRequest,
+  IntentRequest,
+} from '@chef/shared';
 import { getRecipe } from '../data/recipes';
-import { buildAdaptPrompt, buildAskPrompt, buildExplainPrompt } from './prompts';
+import { buildAdaptPrompt, buildAskPrompt, buildExplainPrompt, buildIntentPrompt } from './prompts';
 
 const recipe = getRecipe('REC-008')!;
 
@@ -163,5 +169,38 @@ describe('buildExplainPrompt', () => {
     const request: ExplainRequest = { ...explainRequest, constraints };
     const { user } = buildExplainPrompt(recipe, step, request);
     expect(user).toContain('maní');
+  });
+});
+
+describe('buildIntentPrompt', () => {
+  const intent: IntentRequest = {
+    text: 'llévame a mi perfil',
+    screen: 'home',
+    allowed: ['openProfile', 'openRecipe', 'confirm', 'goHome'],
+  };
+  const { system, user } = buildIntentPrompt(intent);
+
+  it('pide solo JSON con la clave "comando" o null (RF-24)', () => {
+    expect(system).toContain('"comando"');
+    expect(system).toContain('null');
+    expect(system).toContain('SOLO');
+  });
+
+  it('lista cada comando permitido con su descripción', () => {
+    expect(user).toContain('openProfile');
+    expect(user).toContain('abre mi perfil');
+    expect(user).toContain('openRecipe');
+    expect(user).toContain('Pantalla: home');
+    expect(user).toContain('llévame a mi perfil');
+  });
+
+  it('nunca ofrece confirm al modelo, aunque esté permitido (CA-06.2)', () => {
+    expect(user).not.toContain('confirmo');
+    expect(user).not.toMatch(/\bconfirm\b/);
+  });
+
+  it('incluye el paso si lo hay', () => {
+    const withStep = buildIntentPrompt({ ...intent, screen: 'cooking', stepNumber: 3 });
+    expect(withStep.user).toContain('Paso actual: 3');
   });
 });
