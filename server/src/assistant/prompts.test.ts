@@ -203,4 +203,20 @@ describe('buildIntentPrompt', () => {
     const withStep = buildIntentPrompt({ ...intent, screen: 'cooking', stepNumber: 3 });
     expect(withStep.user).toContain('Paso actual: 3');
   });
+
+  it('lista las sugerencias del Inicio en orden para resolver "la de pollo" (HU-01)', () => {
+    const withSuggestions = buildIntentPrompt({
+      ...intent,
+      text: 'la de pollo',
+      suggestions: ['Lomo saltado', 'Ají de gallina', 'Ocopa'],
+    });
+    expect(withSuggestions.user).toContain('1. Lomo saltado');
+    expect(withSuggestions.user).toContain('2. Ají de gallina');
+    expect(withSuggestions.user).toContain('3. Ocopa');
+    expect(withSuggestions.user).toContain('"position"');
+  });
+
+  it('sin sugerencias no menciona la lista', () => {
+    expect(user).not.toContain('Sugerencias');
+  });
 });

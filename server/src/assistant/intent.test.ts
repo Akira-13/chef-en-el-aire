@@ -130,4 +130,27 @@ describe('POST /api/assistant/intent', () => {
     expect((await intent(baseUrl, { ...home, screen: 'nada' })).status).toBe(400);
     warn.mockRestore();
   });
+
+  it('con las sugerencias del Inicio resuelve "la de pollo" a openRecipe con posición (HU-01)', async () => {
+    const calls: string[] = [];
+    const baseUrl = await start({
+      remoto: fake('remoto', { comando: { type: 'openRecipe', position: 2 } }, calls),
+    });
+    const { status, body } = await intent(baseUrl, {
+      ...home,
+      text: 'la de pollo',
+      suggestions: ['Lomo saltado', 'Ají de gallina', 'Ocopa'],
+    });
+    expect(status).toBe(200);
+    expect(body).toEqual({ status: 'ok', command: { type: 'openRecipe', position: 2 } });
+    expect(calls[0]).toContain('2. Ají de gallina');
+  });
+
+  it('rechaza sugerencias que no son una lista corta de textos', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const baseUrl = await start({ remoto: fake('remoto', { comando: null }) });
+    expect((await intent(baseUrl, { ...home, suggestions: 'pollo' })).status).toBe(400);
+    expect((await intent(baseUrl, { ...home, suggestions: Array(6).fill('x') })).status).toBe(400);
+    warn.mockRestore();
+  });
 });

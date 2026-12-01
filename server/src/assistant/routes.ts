@@ -126,6 +126,7 @@ const intentRequestSchema = z.object({
   screen: z.enum(SCREEN_IDS),
   allowed: z.array(z.enum(COMMAND_TYPES)).max(COMMAND_TYPES.length),
   stepNumber: z.number().int().positive().optional(),
+  suggestions: z.array(z.string().trim().min(1).max(100)).max(5).optional(),
 });
 
 // Una intención lenta ya no sirve (RNF-01): límite propio, más corto que el de la configuración.

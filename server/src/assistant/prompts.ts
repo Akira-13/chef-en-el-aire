@@ -212,6 +212,12 @@ export function buildIntentPrompt(request: IntentRequest): Prompt {
   const user = [
     `Pantalla: ${request.screen}`,
     ...(request.stepNumber ? [`Paso actual: ${request.stepNumber}`] : []),
+    ...(request.suggestions?.length
+      ? [
+          'Sugerencias en pantalla, en orden (para "la segunda" o "la de pollo" usa openRecipe con "position"):',
+          ...request.suggestions.map((name, i) => `${i + 1}. ${name}`),
+        ]
+      : []),
     'Comandos permitidos:',
     ...commands,
     '',
