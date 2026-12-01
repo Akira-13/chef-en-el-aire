@@ -1,8 +1,9 @@
-// El aviso de canal caído se mide desde la falla, no desde que el canal arrancó (RNF-15, CA-37.1).
+// El aviso de canal caído se mide desde la falla, no desde que el canal arrancó (RNF-15, CA-37.1),
+// y al iniciar se avisa si el navegador no tiene reconocimiento ni lectura de voz (CA-21.3).
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { metrics } from '../core/metrics';
-import { reportFallback } from './fallback';
+import { reportFallback, reportVoiceSupportAtStart } from './fallback';
 
 const output = vi.hoisted(() => ({ cue: vi.fn(), announce: vi.fn() }));
 vi.mock('../core/services', () => ({ output }));
@@ -16,6 +17,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   metrics.clear();
 });
 
@@ -44,5 +46,46 @@ describe('reportFallback (RNF-15)', () => {
     vi.advanceTimersByTime(1200);
     reportFallback('camera', failedAt);
     expect(fallbackSamples()[0]!.value).toBeCloseTo(1200, -1);
+  });
+});
+
+const prefs = { activeInputs: ['voz', 'tactil'] as ('voz' | 'gestos' | 'tactil')[] };
+
+function stubSpeech({ recognition, synthesis }: { recognition: boolean; synthesis: boolean }) {
+  vi.stubGlobal('webkitSpeechRecognition', recognition ? class {} : undefined);
+  vi.stubGlobal('SpeechRecognition', undefined);
+  vi.stubGlobal('speechSynthesis', synthesis ? {} : undefined);
+}
+
+describe('aviso de voz no soportada al iniciar (CA-21.3, RNF-15)', () => {
+  it('avisa que el navegador no reconoce la voz si no hay reconocimiento', () => {
+    stubSpeech({ recognition: false, synthesis: true });
+    expect(reportVoiceSupportAtStart(prefs)).toBe(false);
+    expect(output.announce).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: 'Este navegador no reconoce la voz. Usa gestos o toca la pantalla.',
+        kind: 'error',
+      }),
+    );
+  });
+
+  it('avisa que no puede leer en voz alta si falta la síntesis', () => {
+    stubSpeech({ recognition: true, synthesis: false });
+    expect(reportVoiceSupportAtStart(prefs)).toBe(false);
+    expect(output.announce).toHaveBeenCalledWith(
+      expect.objectContaining({ text: expect.stringContaining('leer en voz alta') }),
+    );
+  });
+
+  it('no avisa si la voz funciona', () => {
+    stubSpeech({ recognition: true, synthesis: true });
+    expect(reportVoiceSupportAtStart(prefs)).toBe(true);
+    expect(output.announce).not.toHaveBeenCalled();
+  });
+
+  it('no avisa si la persona no usa la voz', () => {
+    stubSpeech({ recognition: false, synthesis: false });
+    expect(reportVoiceSupportAtStart({ activeInputs: ['tactil'] })).toBe(true);
+    expect(output.announce).not.toHaveBeenCalled();
   });
 });
