@@ -2,7 +2,8 @@
 
 import { commandBus } from '../core/commandBus';
 import { formatDuration } from '../ui/labels';
-import styles from './cooking.module.css';
+import { Icon } from '../ui/icons';
+import styles from './timerBar.module.css';
 import { remainingSeconds, useTimers } from './timers';
 import { useNow } from './useNow';
 
@@ -14,17 +15,18 @@ export function TimerBar() {
   return (
     <ul className={styles.bar} aria-label="Temporizadores activos">
       {running.map((timer) => (
-        <li key={timer.name} className={styles.barItem}>
-          <span className={styles.barText}>
-            ⏱ {timer.name} · {formatDuration(remainingSeconds(timer, now))}
+        <li key={timer.name} className={styles.item}>
+          <span className={styles.text}>
+            <Icon name="timer" size={18} />
+            {timer.name} · {formatDuration(remainingSeconds(timer, now))}
           </span>
           <button
             type="button"
-            className={styles.barStop}
+            className={styles.stop}
             aria-label={`Detener temporizador ${timer.name}`}
             onClick={() => commandBus.emit({ type: 'stopTimer', name: timer.name }, 'touch')}
           >
-            ✕
+            <Icon name="x" size={18} />
           </button>
         </li>
       ))}
