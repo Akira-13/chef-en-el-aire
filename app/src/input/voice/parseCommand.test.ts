@@ -130,3 +130,103 @@ describe('compartir el logro (CA-29.2)', () => {
     expect(parseCommand(text)).toEqual({ type: 'share' });
   });
 });
+
+describe('navegación por voz', () => {
+  it.each([
+    ['ir al inicio', { type: 'goHome' }],
+    ['inicio', { type: 'goHome' }],
+    ['Pantalla principal', { type: 'goHome' }],
+    ['vuelve al inicio', { type: 'goHome' }],
+    ['abre mi perfil', { type: 'openProfile' }],
+    ['perfil', { type: 'openProfile' }],
+    ['ajustes', { type: 'openProfile' }],
+    ['llévame a mi perfil', { type: 'openProfile' }],
+    ['volver', { type: 'back' }],
+    ['regresa', { type: 'back' }],
+    ['vuelve atrás', { type: 'back' }],
+  ] satisfies [string, Command][])('"%s"', (text, expected) => {
+    expect(parseCommand(text)).toEqual(expected);
+  });
+
+  it('"siguiente", "anterior" y "atrás" siguen siendo pasos y no navegación', () => {
+    expect(parseCommand('siguiente')).toEqual({ type: 'next' });
+    expect(parseCommand('anterior')).toEqual({ type: 'previous' });
+    expect(parseCommand('atrás')).toEqual({ type: 'previous' });
+    expect(parseCommand('atrás paso')).toEqual({ type: 'previous' });
+  });
+});
+
+describe('recetas por voz', () => {
+  it.each([
+    ['abre el ají de gallina', { type: 'openRecipe', name: 'aji de gallina' }],
+    ['quiero hacer lomo saltado', { type: 'openRecipe', name: 'lomo saltado' }],
+    ['abre la receta del arroz con pollo', { type: 'openRecipe', name: 'arroz con pollo' }],
+    ['abre la primera', { type: 'openRecipe', position: 1 }],
+    ['abre la segunda', { type: 'openRecipe', position: 2 }],
+    ['quiero hacer la tercera receta', { type: 'openRecipe', position: 3 }],
+    ['la segunda', { type: 'openRecipe', position: 2 }],
+    ['empieza a cocinar', { type: 'startCooking' }],
+    ['cocinar', { type: 'startCooking' }],
+    ['vamos', { type: 'startCooking' }],
+    ['adapta la receta', { type: 'adapt' }],
+    ['adáptala', { type: 'adapt' }],
+  ] satisfies [string, Command][])('"%s"', (text, expected) => {
+    expect(parseCommand(text)).toEqual(expected);
+  });
+
+  it('"abre" sigue abriendo la Comunidad y la cámara, no una receta con ese nombre', () => {
+    expect(parseCommand('abre la comunidad')).toEqual({ type: 'openCommunity' });
+    expect(parseCommand('vamos a la comunidad')).toEqual({ type: 'openCommunity' });
+    expect(parseCommand('abre la cámara')).toEqual({ type: 'cameraOn' });
+  });
+
+  it('"empieza" e "inicia" con temporizador siguen siendo el temporizador', () => {
+    expect(parseCommand('empieza el temporizador')).toEqual({ type: 'startTimer' });
+    expect(parseCommand('inicia el temporizador del arroz')).toEqual({
+      type: 'startTimer',
+      name: 'arroz',
+    });
+  });
+});
+
+describe('perfil por voz (RF-28)', () => {
+  it.each([
+    ['me llamo Rosa', { type: 'setName', name: 'Rosa' }],
+    ['me llamo rosa maría de la cruz', { type: 'setName', name: 'Rosa María de la Cruz' }],
+    ['mi nombre es Diego.', { type: 'setName', name: 'Diego' }],
+    ['soy alérgico al maní', { type: 'allergy', action: 'add', allergen: 'mani' }],
+    ['soy alérgica a los mariscos', { type: 'allergy', action: 'add', allergen: 'mariscos' }],
+    ['no puedo comer huevo', { type: 'allergy', action: 'add', allergen: 'huevo' }],
+    ['evito el gluten', { type: 'allergy', action: 'add', allergen: 'gluten' }],
+    ['tengo alergia a la leche', { type: 'allergy', action: 'add', allergen: 'leche' }],
+    ['ya puedo comer huevo', { type: 'allergy', action: 'remove', allergen: 'huevo' }],
+    ['ya no evito el gluten', { type: 'allergy', action: 'remove', allergen: 'gluten' }],
+    ['letra más grande', { type: 'setPreference', key: 'fontSize', value: 'up' }],
+    ['letra más chica', { type: 'setPreference', key: 'fontSize', value: 'down' }],
+    ['letra más pequeña', { type: 'setPreference', key: 'fontSize', value: 'down' }],
+    ['alto contraste', { type: 'setPreference', key: 'contrast', value: 'high' }],
+    ['contraste normal', { type: 'setPreference', key: 'contrast', value: 'normal' }],
+    ['lectura breve', { type: 'setPreference', key: 'verbosity', value: 'breve' }],
+    ['lectura detallada', { type: 'setPreference', key: 'verbosity', value: 'detallada' }],
+    ['no leas en voz alta', { type: 'setPreference', key: 'speech', value: 'off' }],
+    ['lee en voz alta', { type: 'setPreference', key: 'speech', value: 'on' }],
+    ['más volumen', { type: 'setPreference', key: 'volume', value: 'up' }],
+    ['baja el volumen', { type: 'setPreference', key: 'volume', value: 'down' }],
+    ['mi alias es cocinera feliz', { type: 'setAlias', alias: 'cocinera feliz' }],
+    ['Mi alias es Chef Ñoño!', { type: 'setAlias', alias: 'Chef Ñoño' }],
+  ] satisfies [string, Command][])('"%s"', (text, expected) => {
+    expect(parseCommand(text)).toEqual(expected);
+  });
+
+  it('"tengo …" sigue siendo la despensa si no habla de alergias', () => {
+    expect(parseCommand('tengo arroz y huevos')).toEqual({
+      type: 'addPantry',
+      items: ['arroz', 'huevos'],
+    });
+  });
+
+  it('una pregunta sigue siendo pregunta', () => {
+    expect(parseCommand('¿cuánto aceite le pongo?')).toMatchObject({ type: 'ask' });
+    expect(parseCommand('¿qué es el alto contraste?')).toMatchObject({ type: 'ask' });
+  });
+});
