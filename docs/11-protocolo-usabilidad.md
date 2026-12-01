@@ -80,7 +80,7 @@ El facilitador usa siempre las mismas palabras, no ayuda salvo que el participan
 | **CU-03** Gestos | Del gesto a la acción y cuadros/s | «Desliza la mano a tu izquierda para avanzar y a tu derecha para volver.» (15 veces) | `gesture.toAction` y `gesture.fps` | ≤ 300 ms; ≥ 15 fps | Jarem |
 | **CU-04** Asistente | Tiempo hasta «pensando…» y hasta la respuesta | «Pregunta al asistente cómo reemplazar un ingrediente.» (5 preguntas) | `llm.thinking` y `llm.response` | ≤ 1 s; ≤ 8 s remoto, ≤ 15 s local (p90) | Akira |
 | **CU-05** Voz (error) | Comandos mal interpretados | Abre `?prueba=voz` en el Inicio. «Di lo que aparezca en pantalla.» (20 pedidos, una vez con ruido bajo y otra con ruido alto) | JSON `P0n-prueba-voz.json` | Aciertos ≥ 90 % (≤ 60 dB) y ≥ 80 % (70 a 80 dB) | Jarem |
-| **CU-06** Gestos (error) | Aciertos de los 4 gestos y falsos positivos | Abre `?prueba=gestos` en el Inicio. «Haz el gesto que aparece.» (10 por gesto) y luego «cocina 5 minutos con normalidad» con un acompañante | JSON `P0n-prueba-gestos.json` | ≥ 90 %; ≤ 1 falso positivo cada 5 min | Jarem |
+| **CU-06** Gestos (error) | Aciertos de los 4 gestos y falsos positivos | Abre `?prueba=gestos` en el Inicio. «Haz el gesto que aparece. Entre un intento y otro, baja la mano fuera de la cámara; mantén la mano a media altura, con la muñeca dentro de la imagen; para deslizar, muestra la mano, espera un instante y desliza rápido, como pasando una página.» (10 por gesto) y luego «cocina 5 minutos con normalidad» con un acompañante | JSON `P0n-prueba-gestos.json` | ≥ 90 %; ≤ 1 falso positivo cada 5 min | Jarem |
 | **CU-07** Seguridad | Alérgenos declarados no detectados | Prueba automática: 10 recetas × 4 perfiles | Resultado de la prueba del validador | 0 omitidos | Akira |
 | **CU-08** Aprendizaje | Tiempo de onboarding hasta usar bien los comandos básicos | «Abre la app por primera vez y sigue el recorrido de bienvenida.» | Cronómetro desde que abre la bienvenida hasta que hace bien «siguiente» por voz y por gesto | ≤ 2 min | Aarón |
 | **CU-09** Recuperación | Porcentaje que se recupera en ≤ 2 intentos y tiempo para cambiar de canal | Se provoca un fallo (tapar la cámara o quitar la red) y se pide continuar la receta | Intentos y cronómetro; `channel.fallback` | ≥ 90 %; ≤ 3 s | Akira |
@@ -150,11 +150,12 @@ Todos los archivos se nombran con el **código del participante** y se guardan e
 |---|---|
 | `P0n-metricas.json` | En la app: **Perfil → «Exportar métricas»**. Se descarga como `metricas-chef-en-el-aire.json`; hay que renombrarlo |
 | `P0n-prueba-voz.json` | Con `?prueba=voz` (en el Inicio): al terminar, botón **Exportar**, con el código del participante escrito |
-| `P0n-prueba-gestos.json` | Con `?prueba=gestos` (en el Inicio): botón **Exportar**, con el código del participante escrito |
+| `P0n-prueba-gestos.json` | Con `?prueba=gestos` (en el Inicio): botón **Exportar**, con el código del participante escrito. Incluye `frames`: por intento, la posición de la muñeca y el nombre del gesto de cada fotograma (sin imágenes ni video), para entender por qué se confunden los gestos |
 | `P0n-resumen-metricas.json` y `.md` | Con `?prueba=metricas`: **Exportar resumen** (JSON y Markdown), con el código del participante escrito |
 | Hoja de observación y cuestionarios | Foto o archivo con el código, sin nombres |
 
 **Reglas de uso de los modos prueba**
+- **Cómo se abren.** En el Inicio hay un botón pequeño **Pruebas** abajo a la izquierda. Al pulsarlo aparece la barra «Facilitador» arriba con **Prueba de voz**, **Prueba de gestos**, **Métricas** y **Salir**; cada botón lleva al Inicio con la prueba abierta. En la computadora (en cualquier pantalla) sirve **Alt+Mayús+F**. También se puede escribir la dirección (`?prueba=voz`, `?prueba=gestos`, `?prueba=metricas`; con `&semilla=N` se repite el mismo orden). La barra queda visible hasta pulsar **Salir**.
 - **Se abren sobre el Inicio.** Mientras están activos, los comandos de voz o gesto no cambian la pantalla de fondo. Solo «¿cuánto falta?» hace que la app diga que no hay temporizadores.
 - **Conexión.** La voz necesita internet; la cámara, permiso y buena luz.
 - **Código del participante.** Se escribe como `P01` en el panel. Cualquier otro texto se descarta, para que no llegue un nombre al archivo.

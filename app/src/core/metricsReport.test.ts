@@ -179,6 +179,15 @@ describe('exportación del resumen (CA-37.2)', () => {
     );
   });
 
+  it('la barra de «máx. |x|» no rompe la tabla: se escapa y todas las filas tienen 9 celdas', () => {
+    const markdown = formatSummaryMarkdown(rows);
+    expect(markdown).toContain('máx. \\|x\\| = 20');
+    for (const line of markdown.split('\n')) {
+      // Las barras escapadas no separan celdas.
+      expect(line.replaceAll('\\|', '').split('|')).toHaveLength(11);
+    }
+  });
+
   it('JSON con la fecha y las filas', () => {
     const data = JSON.parse(exportSummaryJson(rows, new Date('2026-12-01T10:00:00Z')));
     expect(data.generatedAt).toBe('2026-12-01T10:00:00.000Z');

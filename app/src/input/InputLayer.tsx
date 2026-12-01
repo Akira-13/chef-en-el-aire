@@ -10,7 +10,8 @@ import { metrics } from '../core/metrics';
 import { output, profileService, useProfile } from '../core/services';
 import { showGestureNotice, speechAt } from '../output';
 import { setChannels, useChannelStore } from './channelStore';
-import { reportFallback } from './fallback';
+import { reportFallback, reportVoiceSupportAtStart } from './fallback';
+import { traceFrame } from './gestures/frameTrace';
 import {
   createGestureInterpreter,
   createHandWatcher,
@@ -31,6 +32,9 @@ import { DEFAULT_SILENCE_MS, startVoice } from './voice/recognizer';
 const MIC_PROMPT_SCREENS: ScreenId[] = ['cooking', 'celebration', 'onboarding'];
 
 const WAKE_TIMEOUT_MS = 5000;
+
+// El aviso de voz no soportada se da una sola vez por carga de la app.
+let voiceSupportChecked = false;
 const DEFAULT_LOCK_SECONDS = 30;
 
 function capitalize(text: string): string {
@@ -62,19 +66,27 @@ export function InputLayer() {
   const gesturesRun =
     gesturesAllowed && !cameraUserOff && (GESTURE_SCREENS.includes(screen) || gestureTrial);
 
+  // Con el perfil ya cargado, avisa de entrada si el navegador no tiene voz (CA-21.3).
+  useEffect(() => {
+    if (voiceSupportChecked) return;
+    voiceSupportChecked = true;
+    void profileService.ready.then(() =>
+      reportVoiceSupportAtStart(profileService.getProfile().accessibility),
+    );
+  }, []);
+
   // El micrófono se pide al llegar a una pantalla con voz; si ya tenía permiso, se activa sin
   // preguntar. Si el usuario lo rechaza, se avisa una vez y el botón permite reintentar.
   const mayAskMic = MIC_PROMPT_SCREENS.includes(screen);
   useEffect(() => {
     if (!voiceAllowed || useChannelStore.getState().voiceEnabled) return;
     let cancelled = false;
-    const askedAt = performance.now();
     void resolveMicrophone(mayAskMic).then(({ granted, asked }) => {
       if (cancelled) return;
       if (granted) setChannels({ voiceEnabled: true });
       else if (asked) {
         setChannels({ voice: 'error' });
-        reportFallback('not-allowed', askedAt);
+        reportFallback('not-allowed');
       }
     });
     return () => {
@@ -125,7 +137,7 @@ export function InputLayer() {
     if (!voiceWanted || offlineNoticed.current) return;
     offlineNoticed.current = true;
     setChannels({ voice: 'error' });
-    reportFallback('offline', performance.now());
+    reportFallback('offline');
   }, [voiceWanted, online]);
 
   // Rastro en la consola de por qué la voz no escucha en una pantalla que la usa.
@@ -136,7 +148,6 @@ export function InputLayer() {
 
   useEffect(() => {
     if (!voiceRuns) return;
-    const startedAt = performance.now();
     setChannels({ voice: 'on' });
     let wakeTimer: number | undefined;
     const stop = startVoice(
@@ -156,7 +167,11 @@ export function InputLayer() {
         onError(kind) {
           if (kind === 'other') return;
           setChannels({ voice: 'error' });
-          reportFallback(kind, startedAt);
+          reportFallback(kind);
+        },
+        onRecover() {
+          setChannels({ voice: 'on' });
+          output.announce({ text: 'La voz volvió a funcionar.', kind: 'info' });
         },
       },
       {
@@ -177,7 +192,6 @@ export function InputLayer() {
     if (!gesturesRun) return;
     let stop: (() => void) | undefined;
     let cancelled = false;
-    const startedAt = performance.now();
     const interpreter = createGestureInterpreter({
       ...sensitivity,
       onActivate() {
@@ -194,6 +208,7 @@ export function InputLayer() {
       stop = startGestures({
         onFrame(frame, t) {
           const detectedAt = performance.now();
+          traceFrame(frame, t);
           const channels = useChannelStore.getState();
           if (channels.camera !== 'on') setChannels({ camera: 'on' });
           if (Date.now() < channels.gesturesLockedUntil) {
@@ -228,7 +243,7 @@ export function InputLayer() {
         },
         onError(kind) {
           setChannels({ camera: 'error' });
-          reportFallback(kind, startedAt);
+          reportFallback(kind);
         },
       });
     });

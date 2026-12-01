@@ -6,8 +6,12 @@
 import { z } from 'zod';
 import {
   ALLERGEN_CATEGORIES,
+  COMMAND_LABELS,
   type AllergenCategory,
+  type Command,
+  type CommandType,
   type RecipeChange,
+  type ScreenId,
   type SubstituteReason,
 } from '@chef/shared';
 
@@ -130,3 +134,96 @@ export const explanationSchema = z.object({
   explicacion: z.string().trim().min(1),
   pista_listo: z.string().trim().min(1),
 });
+
+// Intención: un `Command` de la unión de shared. Es la primera capa de validación de lo que
+// devuelve el modelo; las otras dos (tipo permitido y nunca `confirm`) las aplica el parser.
+const text = z.string().trim().min(1).max(200);
+const bare = <T extends string>(type: T) => z.object({ type: z.literal(type) });
+const named = <T extends string>(type: T) =>
+  z.object({ type: z.literal(type), name: text.optional() });
+
+// Una entrada por variante de `Command`: si se agrega una a la unión, esto deja de compilar
+// hasta que se agregue su esquema aquí.
+const commandVariants = {
+  next: bare('next'),
+  previous: bare('previous'),
+  repeat: bare('repeat'),
+  pause: bare('pause'),
+  resume: bare('resume'),
+  confirm: bare('confirm'),
+  cancel: bare('cancel'),
+  startTimer: named('startTimer'),
+  stopTimer: named('stopTimer'),
+  queryTimer: named('queryTimer'),
+  dismissAlert: bare('dismissAlert'),
+  explain: bare('explain'),
+  help: bare('help'),
+  whereAmI: bare('whereAmI'),
+  substitute: z.object({ type: z.literal('substitute'), ingredient: text }),
+  ask: z.object({ type: z.literal('ask'), question: text }),
+  search: z.object({ type: z.literal('search'), query: text }),
+  addPantry: z.object({ type: z.literal('addPantry'), items: z.array(text).min(1).max(30) }),
+  rate: z.object({ type: z.literal('rate'), value: z.enum(['up', 'down']) }),
+  feeling: z.object({
+    type: z.literal('feeling'),
+    feeling: z.enum(['nervous', 'tired', 'confused', 'happy']),
+  }),
+  skip: bare('skip'),
+  cameraOn: bare('cameraOn'),
+  cameraOff: bare('cameraOff'),
+  lockGestures: z.object({
+    type: z.literal('lockGestures'),
+    seconds: z.number().positive().max(3600).optional(),
+  }),
+  setServings: z.object({
+    type: z.literal('setServings'),
+    servings: z.number().int().positive().max(100),
+  }),
+  openCommunity: bare('openCommunity'),
+  share: bare('share'),
+  applaud: bare('applaud'),
+  comment: z.object({ type: z.literal('comment'), text }),
+  goHome: bare('goHome'),
+  openProfile: bare('openProfile'),
+  back: bare('back'),
+  openRecipe: z
+    .object({
+      type: z.literal('openRecipe'),
+      name: text.optional(),
+      position: z.number().int().positive().max(20).optional(),
+    })
+    // Sin nombre ni posición no hay receta que abrir.
+    .refine((c) => c.name !== undefined || c.position !== undefined),
+  startCooking: bare('startCooking'),
+  adapt: bare('adapt'),
+  setName: z.object({ type: z.literal('setName'), name: text }),
+  allergy: z.object({
+    type: z.literal('allergy'),
+    action: z.enum(['add', 'remove']),
+    allergen: text,
+  }),
+  setPreference: z.object({
+    type: z.literal('setPreference'),
+    key: z.enum(['fontSize', 'contrast', 'verbosity', 'speech', 'volume']),
+    value: text,
+  }),
+  setAlias: z.object({ type: z.literal('setAlias'), alias: text }),
+} satisfies { [K in CommandType]: z.ZodType<Extract<Command, { type: K }>> };
+
+export const commandSchema = z.union(
+  Object.values(commandVariants) as unknown as [z.ZodType<Command>, z.ZodType<Command>],
+);
+
+export const intentAnswerSchema = z.object({ comando: commandSchema.nullable() });
+
+export const COMMAND_TYPES = Object.keys(COMMAND_LABELS) as [CommandType, ...CommandType[]];
+
+export const SCREEN_IDS: [ScreenId, ...ScreenId[]] = [
+  'home',
+  'recipe',
+  'cooking',
+  'celebration',
+  'profile',
+  'onboarding',
+  'community',
+];

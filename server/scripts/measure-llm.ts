@@ -1,5 +1,5 @@
-// Medición de latencia del asistente (RNF-03, CU-04). Manda 20 preguntas a /ask y 5
-// adaptaciones a /adapt, primero con el proveedor remoto y luego con Ollama si responde, y
+// Medición de latencia del asistente (RNF-03, CU-04). Manda 20 preguntas a /ask, 5
+// adaptaciones a /adapt y 20 frases a /intent, primero con el proveedor remoto y luego con Ollama si responde, y
 // compara el p90 con los umbrales. Llama a servicios externos y puede costar dinero: se ejecuta
 // a mano con `npm run measure:llm -w @chef/server` y no forma parte de `npm run check`.
 //
@@ -19,6 +19,7 @@ import { judge, summarize, type LatencySummary, type Verdict } from './latencySt
 
 const ASK_COUNT = 20;
 const ADAPT_COUNT = 5;
+const INTENT_COUNT = 20;
 const OUTPUT_DIR = fileURLToPath(new URL('../.data/', import.meta.url));
 
 const QUESTIONS = [
@@ -35,6 +36,20 @@ const askBody = (i: number) => ({
   skillLevel: 'novato',
 });
 
+const PHRASES = [
+  'llévame a mi perfil',
+  'quiero hacer el ají de gallina',
+  'abre la segunda',
+  'regrésame al inicio',
+];
+
+const intentBody = (i: number) => ({
+  text: PHRASES[i % PHRASES.length],
+  screen: 'home',
+  allowed: ['openProfile', 'goHome', 'openRecipe', 'openCommunity', 'search', 'ask'],
+  suggestions: ['Ají de gallina', 'Lomo saltado', 'Ocopa'],
+});
+
 const adaptBody = {
   recipeId: 'REC-008',
   constraints: { allergies: ['mani'], dinerRestrictions: [], diet: 'omnivora' },
@@ -42,8 +57,10 @@ const adaptBody = {
   skillLevel: 'novato',
 };
 
+type Route = 'ask' | 'adapt' | 'intent';
+
 interface RouteResult {
-  route: 'ask' | 'adapt';
+  route: Route;
   requests: number;
   failures: number;
   latencyMs: LatencySummary;
@@ -67,7 +84,7 @@ const disabled = (id: LLMProviderId): LLMProvider => ({
 async function measureRoute(
   baseUrl: string,
   provider: LLMProviderId,
-  route: 'ask' | 'adapt',
+  route: Route,
   count: number,
 ): Promise<RouteResult> {
   const samples: number[] = [];
@@ -78,7 +95,9 @@ async function measureRoute(
       const res = await fetch(`${baseUrl}/api/assistant/${route}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(route === 'ask' ? askBody(i) : adaptBody),
+        body: JSON.stringify(
+          route === 'ask' ? askBody(i) : route === 'intent' ? intentBody(i) : adaptBody,
+        ),
       });
       const body = (await res.json()) as { status?: string };
       // Una respuesta "no disponible" no es una latencia de este proveedor.
@@ -90,7 +109,13 @@ async function measureRoute(
     console.log(`  ${route} ${i + 1}/${count}`);
   }
   const latencyMs = summarize(samples);
-  return { route, requests: count, failures, latencyMs, verdict: judge(provider, latencyMs) };
+  return {
+    route,
+    requests: count,
+    failures,
+    latencyMs,
+    verdict: judge(provider, latencyMs, route),
+  };
 }
 
 async function runPass(provider: LLMProviderId): Promise<PassResult> {
@@ -105,6 +130,7 @@ async function runPass(provider: LLMProviderId): Promise<PassResult> {
     const routes = [
       await measureRoute(baseUrl, provider, 'ask', ASK_COUNT),
       await measureRoute(baseUrl, provider, 'adapt', ADAPT_COUNT),
+      await measureRoute(baseUrl, provider, 'intent', INTENT_COUNT),
     ];
     return { provider, routes };
   } finally {

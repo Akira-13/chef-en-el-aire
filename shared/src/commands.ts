@@ -6,6 +6,9 @@ export type Channel = 'voice' | 'gesture' | 'touch' | 'keyboard';
 
 export type Feeling = 'nervous' | 'tired' | 'confused' | 'happy';
 
+/** Preferencias de accesibilidad que se cambian por voz con `setPreference`. */
+export type PreferenceKey = 'fontSize' | 'contrast' | 'verbosity' | 'speech' | 'volume';
+
 export type Command =
   | { type: 'next' }
   | { type: 'previous' }
@@ -35,7 +38,17 @@ export type Command =
   | { type: 'openCommunity' } // "abre la comunidad"
   | { type: 'share' } // "publica mi receta" / "comparte mi logro": según la pantalla
   | { type: 'applaud' } // "aplaude" (RF-36)
-  | { type: 'comment'; text: string }; // "comenta <texto>" (RF-36)
+  | { type: 'comment'; text: string } // "comenta <texto>" (RF-36)
+  | { type: 'goHome' } // "ir al inicio"
+  | { type: 'openProfile' } // "abre mi perfil"
+  | { type: 'back' } // "volver", gesto ✌️
+  | { type: 'openRecipe'; name?: string; position?: number } // "abre el ají de gallina", "abre la segunda"
+  | { type: 'startCooking' } // "empieza a cocinar"
+  | { type: 'adapt' } // "adapta la receta"
+  | { type: 'setName'; name: string } // "me llamo Rosa"
+  | { type: 'allergy'; action: 'add' | 'remove'; allergen: string } // "soy alérgico al maní", "ya no evito el gluten"
+  | { type: 'setPreference'; key: PreferenceKey; value: string } // "letra más grande", "alto contraste", "lectura breve"
+  | { type: 'setAlias'; alias: string }; // "mi alias es cocinera feliz"
 
 export type CommandType = Command['type'];
 
@@ -81,6 +94,16 @@ export const COMMAND_LABELS: Record<CommandType, string> = {
   share: 'publica / comparte',
   applaud: 'aplaude',
   comment: 'comenta…',
+  goHome: 'ir al inicio',
+  openProfile: 'abre mi perfil',
+  back: 'volver',
+  openRecipe: 'abre…',
+  startCooking: 'empieza a cocinar',
+  adapt: 'adapta la receta',
+  setName: 'me llamo…',
+  allergy: 'soy alérgico a… / ya puedo comer…',
+  setPreference: 'letra más grande / alto contraste…',
+  setAlias: 'mi alias es…',
 };
 
 export type ScreenId =

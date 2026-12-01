@@ -337,3 +337,85 @@ describe('AdaptationPanel publica la receta adaptada (CA-27.1)', () => {
     expect(button('Publicar en la Comunidad')).toBeUndefined();
   });
 });
+
+describe('AdaptationPanel por voz y gestos (RF-24)', () => {
+  it('el comando "adapta la receta" inicia la adaptación igual que el botón (RF-05)', async () => {
+    mocks.adapt.mockResolvedValueOnce(okResponse);
+    await render();
+    await act(async () => void commandBus.emit({ type: 'adapt' }, 'voice'));
+    expect(mocks.adapt).toHaveBeenCalledTimes(1);
+    expect(mocks.announce).toHaveBeenCalledWith(expect.objectContaining({ text: 'Pensando…' }));
+    expect(container.querySelector('[aria-label="Cambios propuestos"]')).not.toBeNull();
+  });
+
+  it('pedir adaptar dos veces seguidas no repite el pedido mientras piensa', async () => {
+    let resolve!: (value: AdaptResponse) => void;
+    mocks.adapt.mockReturnValueOnce(new Promise<AdaptResponse>((r) => (resolve = r)));
+    await render();
+    await act(async () => {
+      commandBus.emit({ type: 'adapt' }, 'voice');
+      commandBus.emit({ type: 'adapt' }, 'voice');
+    });
+    expect(mocks.adapt).toHaveBeenCalledTimes(1);
+    await act(async () => resolve(okResponse));
+  });
+
+  it('al mostrar el resultado anuncia qué decir después (RF-27)', async () => {
+    await request(okResponse);
+    expect(mocks.announce).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: expect.stringContaining('«usar adaptada» o «usar original»'),
+      }),
+    );
+  });
+
+  it('con la advertencia, el anuncio ofrece "confirmo" y "usar original" (CA-06.2)', async () => {
+    await request(blockedResponse);
+    const text = mocks.announce.mock.calls.map(([a]) => (a as { text: string }).text).join('\n');
+    expect(text).toContain('«confirmo»');
+    expect(text).toContain('«usar original»');
+  });
+
+  it('el foco queda en "Usar adaptada" para que un gesto la elija (RF-24)', async () => {
+    await request(okResponse);
+    expect(document.activeElement).toBe(button('Usar adaptada'));
+  });
+
+  it('con la advertencia el foco queda en "Usar original", nunca en el bloqueo (CA-06.2)', async () => {
+    await request(blockedResponse);
+    expect(document.activeElement).toBe(button('Usar original'));
+  });
+
+  it('"Confirmo, usar igual" solo se activa por voz para la navegación por foco (CA-06.2)', async () => {
+    await request(blockedResponse);
+    expect(button('Confirmo, usar igual')!.getAttribute('data-nav-confirm')).toBe('voice-only');
+    expect(button('Usar original')!.hasAttribute('data-nav-confirm')).toBe(false);
+  });
+
+  it('"cancelar" con el resultado a la vista usa la receta original (CA-05.2)', async () => {
+    await request(okResponse);
+    await act(async () => void commandBus.emit({ type: 'cancel' }, 'voice'));
+    expect(mocks.clearAdaptedRecipe).toHaveBeenCalledWith('REC-008');
+    expect(mocks.setAdaptedRecipe).not.toHaveBeenCalled();
+    expect(button('Usar adaptada')).toBeUndefined();
+  });
+
+  it('"cancelar" con la advertencia usa la original y no confirma el alérgeno (CA-06.2)', async () => {
+    await request(blockedResponse);
+    await act(async () => void commandBus.emit({ type: 'cancel' }, 'voice'));
+    expect(mocks.clearAdaptedRecipe).toHaveBeenCalledWith('REC-008');
+    expect(mocks.setAdaptedRecipe).not.toHaveBeenCalled();
+  });
+
+  it('"cancelar" sin resultado a la vista no hace nada', async () => {
+    await render();
+    await act(async () => void commandBus.emit({ type: 'cancel' }, 'voice'));
+    expect(mocks.clearAdaptedRecipe).not.toHaveBeenCalled();
+  });
+
+  it('un "confirmo" por voz con la receta sin alérgenos sigue sin aplicar por su cuenta (CA-06.2)', async () => {
+    await request(okResponse);
+    await act(async () => void commandBus.emit({ type: 'confirm' }, 'voice'));
+    expect(mocks.setAdaptedRecipe).not.toHaveBeenCalled();
+  });
+});

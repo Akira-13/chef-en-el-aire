@@ -238,7 +238,11 @@ export function MyDishes({ open, onToggle }: SectionState) {
                   <span className={styles.muted}>{formatDate(entry.date)}</span>
                 </span>
                 {entry.rating ? (
-                  <span className={styles.stars} role="img" aria-label={`${entry.rating} de 5`}>
+                  <span
+                    className={styles.stars}
+                    role="img"
+                    aria-label={`Valoración: ${entry.rating} de 5 estrellas`}
+                  >
                     {[1, 2, 3, 4, 5].map((n) => (
                       <Icon key={n} name="star" size={18} filled={n <= entry.rating!} />
                     ))}

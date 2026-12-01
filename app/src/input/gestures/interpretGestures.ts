@@ -44,7 +44,10 @@ export const SENSITIVITY: Record<
   GestureSensitivity,
   Required<Pick<InterpreterOptions, 'swipeThreshold' | 'swipeWindowMs' | 'holdTolerance'>>
 > = {
-  normal: { swipeThreshold: 0.18, swipeWindowMs: 400, holdTolerance: 0.06 },
+  // 0.16 y no 0.18: en la prueba con un teléfono (40 intentos) varios deslizamientos a la derecha
+  // se quedaron en 16-17 % del ancho porque la mano sale del cuadro al terminar. Con 0.15 o menos
+  // ya aparecían deslizamientos falsos en los intentos de palma.
+  normal: { swipeThreshold: 0.16, swipeWindowMs: 400, holdTolerance: 0.06 },
   alta_tolerancia: { swipeThreshold: 0.1, swipeWindowMs: 600, holdTolerance: 0.1 },
 };
 
@@ -57,6 +60,10 @@ const POSE_GESTURES = new Set(['Thumb_Up', 'Thumb_Down', 'Pointing_Up']);
 
 // Un deslizamiento es horizontal: bajar la mano en diagonal no cuenta.
 const MAX_SWIPE_SLOPE = 0.8;
+
+// Al mover la mano rápido MediaPipe pierde la muñeca uno o dos cuadros. Eso no debe borrar el
+// deslizamiento que estaba en curso; si la mano falta más tiempo, se empieza de cero.
+const HAND_LOSS_GRACE_MS = 300;
 
 /** MediaPipe devuelve "None" cuando ve la mano pero no distingue un gesto. */
 function gestureOf(category: string | null): string | null {
@@ -100,7 +107,9 @@ export function createGestureInterpreter({
   holdTolerance = SENSITIVITY.normal.holdTolerance,
   activationMs = 5000,
   graceMs = 250,
-  settleMs = 250,
+  // 200 y no 250: la mano suele entrar al cuadro ya deslizando y la espera se comía el movimiento
+  // (prueba en teléfono, 80 intentos). Con 100 o menos aparecían falsos positivos.
+  settleMs = 200,
   onActivate,
 }: InterpreterOptions = {}): GestureInterpreter {
   let samples: { x: number; y: number; t: number; pose: boolean }[] = [];
@@ -112,12 +121,14 @@ export function createGestureInterpreter({
   let enteredAt: number | null = null;
   let lastEmit = -Infinity;
   let activeUntil = -Infinity;
+  let lostSince: number | null = null;
 
   function reset(): void {
     samples = [];
     hold = null;
     fired = null;
     enteredAt = null;
+    lostSince = null;
   }
 
   function emit(command: Command | null, t: number): Command | null {
@@ -167,9 +178,13 @@ export function createGestureInterpreter({
 
     update({ category, wristX, wristY }, t, ctx, prefs) {
       if (wristX === null || wristY === null) {
-        reset();
+        lostSince ??= t;
+        if (t - lostSince > HAND_LOSS_GRACE_MS) reset();
         return null;
       }
+      // La mano vuelve: si faltó más que el margen, es una mano nueva y no sigue el movimiento.
+      if (lostSince !== null && t - lostSince > HAND_LOSS_GRACE_MS) reset();
+      lostSince = null;
       const gesture = gestureOf(category);
       enteredAt ??= t;
       forgetReleased(gesture, t);

@@ -22,7 +22,6 @@ export function ChannelStatus() {
       output.announce({ text: 'Voz desactivada.', kind: 'info' });
       return;
     }
-    const askedAt = performance.now();
     if (await requestMicrophone()) {
       setChannels({ voiceEnabled: true });
       output.announce({
@@ -31,7 +30,7 @@ export function ChannelStatus() {
       });
     } else {
       setChannels({ voice: 'error' });
-      reportFallback('not-allowed', askedAt);
+      reportFallback('not-allowed');
     }
   }
 
@@ -65,7 +64,6 @@ export function ChannelStatus() {
           className={styles.pill}
           data-state={voiceEnabled ? voice : 'off'}
           data-armed={wakeArmed || undefined}
-          aria-pressed={voiceEnabled}
           aria-label={voiceEnabled ? 'Desactivar voz' : 'Activar voz'}
           onClick={() => void toggleVoice()}
         >
@@ -78,7 +76,6 @@ export function ChannelStatus() {
           type="button"
           className={styles.pill}
           data-state={cameraUserOff ? 'off' : camera}
-          aria-pressed={!cameraUserOff}
           aria-label={cameraUserOff ? 'Encender cámara' : `${cameraLabel}. Apagar cámara`}
           onClick={() =>
             commandBus.emit({ type: cameraUserOff ? 'cameraOn' : 'cameraOff' }, 'touch')

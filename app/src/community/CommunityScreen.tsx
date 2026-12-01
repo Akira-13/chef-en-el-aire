@@ -469,8 +469,7 @@ export function CommunityScreen(): ReactElement {
                     variant="secondary"
                     icon="hand-heart"
                     className={styles.half}
-                    aria-pressed={applauded.has(post.id)}
-                    disabled={applauded.has(post.id)}
+                    aria-disabled={applauded.has(post.id) || undefined}
                     onClick={() => {
                       setSelectedId(post.id);
                       void applaud(item);
