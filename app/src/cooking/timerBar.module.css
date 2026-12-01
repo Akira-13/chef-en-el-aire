@@ -1,0 +1,53 @@
+/* Barra de temporizadores activos. Se ajusta en varias líneas: a 360 px ninguno queda fuera de la vista (RNF-08). */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch-min);
+  padding-left: 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-timer);
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stop {
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* En horizontal la barra ocupa poco alto. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .item,
+  .stop {
+    min-height: var(--touch-min);
+  }
+}
