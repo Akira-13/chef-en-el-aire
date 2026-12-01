@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessibilityPrefs, CommandContext } from '@chef/shared';
-import { gestureFor, helpFor, helpSpeech } from './help';
+import {
+  GESTURE_SCREENS,
+  gestureFor,
+  helpFor,
+  helpSpeech,
+  voiceCommandsFor,
+  VOICE_SCREENS,
+} from './help';
 
 type Prefs = Parameters<typeof helpFor>[1];
 
@@ -38,10 +45,11 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
     expect(help.gestures.find((g) => g.icon === '👍')?.does).toBe('listo');
   });
 
-  it('solo muestra los gestos habilitados y en pantallas con cámara', () => {
+  it('solo muestra los gestos habilitados y si la persona usa gestos', () => {
     const rosa = { ...PREFS, enabledGestures: ['palma_abierta_pausar'] } satisfies Prefs;
     expect(helpFor(COOKING, rosa).gestures.map((g) => g.command)).toEqual(['pause']);
-    expect(helpFor({ ...COOKING, screen: 'home' }, PREFS).gestures).toEqual([]);
+    const sinGestos = { ...PREFS, activeInputs: ['voz', 'tactil'] } satisfies Prefs;
+    expect(helpFor({ ...COOKING, screen: 'home' }, sinGestos).gestures).toEqual([]);
   });
 
   it('sin voz no ofrece comandos de voz', () => {
@@ -54,9 +62,18 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
     expect(helpFor({ ...COOKING, screen: 'recipe' }, PREFS).voice).toContain('sustituye…');
   });
 
-  it('no ofrece comandos de voz en pantallas sin micrófono (RF-14)', () => {
-    // La ayuda no puede prometer «di chef y luego…» donde el reconocimiento no está encendido.
-    expect(helpFor({ ...COOKING, screen: 'profile' }, PREFS).voice).toEqual([]);
+  it('micrófono y cámara corren en todas las pantallas, para manejar la app sin tocar', () => {
+    const screens = [
+      'home',
+      'recipe',
+      'cooking',
+      'celebration',
+      'profile',
+      'onboarding',
+      'community',
+    ];
+    expect([...VOICE_SCREENS].sort()).toEqual([...screens].sort());
+    expect([...GESTURE_SCREENS].sort()).toEqual([...screens].sort());
   });
 
   it('avisa del gesto de activación si el perfil lo pide', () => {
@@ -94,6 +111,8 @@ describe('ayuda de la Comunidad (CA-28.2)', () => {
       '¿dónde estoy?',
       'aplaude',
       'comenta…',
+      'volver',
+      'ir al inicio',
       'ayuda',
     ]);
   });
@@ -106,5 +125,65 @@ describe('ayuda de la Comunidad (CA-28.2)', () => {
       ['👉', 'previous', 'publicación anterior'],
       ['👍', 'confirm', 'aplaude'],
     ]);
+  });
+});
+
+describe('ayuda con los comandos para manejar toda la app (manos libres)', () => {
+  const WITH_BACK = {
+    ...PREFS,
+    enabledGestures: [...PREFS.enabledGestures, 'victoria_volver'],
+  } satisfies Prefs;
+  const at = (screen: CommandContext['screen']): CommandContext => ({ ...COOKING, screen });
+
+  it('en el Inicio se abre una sugerencia, se va al perfil y se recorren las tarjetas', () => {
+    const voice = helpFor(at('home'), PREFS).voice;
+    expect(voice).toEqual(expect.arrayContaining(['abre…', 'abre mi perfil', 'siguiente']));
+  });
+
+  it('en la Receta se empieza a cocinar, se adapta y se vuelve', () => {
+    const voice = helpFor(at('recipe'), PREFS).voice;
+    expect(voice).toEqual(
+      expect.arrayContaining(['empieza a cocinar', 'adapta la receta', 'volver', 'ir al inicio']),
+    );
+  });
+
+  it('en el Perfil y la Bienvenida se cambian nombre, alergias y accesibilidad', () => {
+    for (const screen of ['profile', 'onboarding'] as const) {
+      expect(helpFor(at(screen), PREFS).voice).toEqual(
+        expect.arrayContaining([
+          'me llamo…',
+          'soy alérgico a… / ya puedo comer…',
+          'letra más grande / alto contraste…',
+        ]),
+      );
+    }
+    expect(helpFor(at('profile'), PREFS).voice).toContain('mi alias es…');
+  });
+
+  it('en Inicio, Receta y Perfil deslizar mueve el foco y el pulgar elige', () => {
+    expect(
+      helpFor(at('recipe'), WITH_BACK).gestures.map(({ icon, command, does }) => [
+        icon,
+        command,
+        does,
+      ]),
+    ).toEqual([
+      ['👈', 'next', 'siguiente opción'],
+      ['👉', 'previous', 'opción anterior'],
+      ['👍', 'confirm', 'elegir la opción marcada'],
+      ['✌️', 'back', 'volver'],
+    ]);
+  });
+
+  it('la ✌️ se ofrece solo si está habilitada, y no en el Inicio ni en Cocina', () => {
+    expect(gestureFor('back', at('profile'), WITH_BACK)?.icon).toBe('✌️');
+    expect(gestureFor('back', at('profile'), PREFS)).toBeUndefined();
+    expect(gestureFor('back', at('home'), WITH_BACK)).toBeUndefined();
+    expect(gestureFor('back', COOKING, WITH_BACK)).toBeUndefined();
+  });
+
+  it('voiceCommandsFor da los comandos de la pantalla sin "ayuda"', () => {
+    expect(voiceCommandsFor('home')).toContain('openRecipe');
+    expect(voiceCommandsFor('home')).not.toContain('help');
   });
 });

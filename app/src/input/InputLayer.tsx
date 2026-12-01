@@ -12,6 +12,7 @@ import { showGestureNotice, speechAt } from '../output';
 import { setChannels, useChannelStore } from './channelStore';
 import { reportFallback, reportVoiceSupportAtStart } from './fallback';
 import { traceFrame } from './gestures/frameTrace';
+import { whenIdleAfterPaint } from './gestures/whenIdle';
 import {
   createGestureInterpreter,
   createHandWatcher,
@@ -202,54 +203,59 @@ export function InputLayer() {
     const handWatcher = createHandWatcher();
     setChannels({ camera: 'starting' });
 
-    // MediaPipe pesa: se carga solo cuando hace falta la cámara.
-    void import('./gestures/recognizer').then(({ startGestures }) => {
-      if (cancelled) return;
-      stop = startGestures({
-        onFrame(frame, t) {
-          const detectedAt = performance.now();
-          traceFrame(frame, t);
-          const channels = useChannelStore.getState();
-          if (channels.camera !== 'on') setChannels({ camera: 'on' });
-          if (Date.now() < channels.gesturesLockedUntil) {
-            interpreter.reset();
-            return;
-          }
-          if (handWatcher.update(frame, t)) {
-            output.announce({ text: 'No veo bien tu mano.', kind: 'info' });
-          }
-          const command = interpreter.update(
-            frame,
-            t,
-            getCommandContext(),
-            profileService.getProfile().accessibility,
-          );
-          if (!command) return;
-          const confirmed = confirmation.gesture(command);
-          if (confirmed) {
-            showGestureNotice(`Gesto: Sí, ${gestureLabel(confirmed).toLowerCase()}`);
-            output.cue('gesture');
-            return;
-          }
-          commandBus.emit(command, 'gesture');
-          metrics.record('gesture.toAction', performance.now() - detectedAt, 'ms', {
-            command: command.type,
+    // MediaPipe pesa: se carga solo cuando hace falta la cámara, después del primer pintado y con
+    // el navegador libre, para no frenar la pantalla que se está abriendo (TBT del Inicio).
+    const cancelLoad = whenIdleAfterPaint(
+      () =>
+        void import('./gestures/recognizer').then(({ startGestures }) => {
+          if (cancelled) return;
+          stop = startGestures({
+            onFrame(frame, t) {
+              const detectedAt = performance.now();
+              traceFrame(frame, t);
+              const channels = useChannelStore.getState();
+              if (channels.camera !== 'on') setChannels({ camera: 'on' });
+              if (Date.now() < channels.gesturesLockedUntil) {
+                interpreter.reset();
+                return;
+              }
+              if (handWatcher.update(frame, t)) {
+                output.announce({ text: 'No veo bien tu mano.', kind: 'info' });
+              }
+              const command = interpreter.update(
+                frame,
+                t,
+                getCommandContext(),
+                profileService.getProfile().accessibility,
+              );
+              if (!command) return;
+              const confirmed = confirmation.gesture(command);
+              if (confirmed) {
+                showGestureNotice(`Gesto: Sí, ${gestureLabel(confirmed).toLowerCase()}`);
+                output.cue('gesture');
+                return;
+              }
+              commandBus.emit(command, 'gesture');
+              metrics.record('gesture.toAction', performance.now() - detectedAt, 'ms', {
+                command: command.type,
+              });
+              showGestureNotice(`Gesto: ${gestureLabel(command)}`);
+              output.cue('gesture');
+            },
+            onFps(fps) {
+              metrics.record('gesture.fps', fps, 'fps');
+            },
+            onError(kind) {
+              setChannels({ camera: 'error' });
+              reportFallback(kind);
+            },
           });
-          showGestureNotice(`Gesto: ${gestureLabel(command)}`);
-          output.cue('gesture');
-        },
-        onFps(fps) {
-          metrics.record('gesture.fps', fps, 'fps');
-        },
-        onError(kind) {
-          setChannels({ camera: 'error' });
-          reportFallback(kind);
-        },
-      });
-    });
+        }),
+    );
 
     return () => {
       cancelled = true;
+      cancelLoad();
       stop?.();
       setChannels({ camera: 'off' });
     };

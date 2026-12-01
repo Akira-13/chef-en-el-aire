@@ -32,26 +32,65 @@ export interface HelpContent {
   touch: boolean;
 }
 
-// En la Comunidad, deslizar cambia de publicación y el pulgar arriba (`confirm`) aplaude.
-export const GESTURE_SCREENS: ScreenId[] = ['cooking', 'celebration', 'onboarding', 'community'];
+// La cámara corre en todas las pantallas para que la app se maneje solo con gestos. En Inicio,
+// Receta y Perfil deslizar mueve el foco entre los controles y el pulgar arriba activa el marcado
+// (navegación por foco); en la Comunidad deslizar cambia de publicación y el pulgar arriba aplaude.
+export const GESTURE_SCREENS: ScreenId[] = [
+  'home',
+  'recipe',
+  'cooking',
+  'celebration',
+  'profile',
+  'onboarding',
+  'community',
+];
+
+// Pantallas con navegación por foco: deslizar o decir "siguiente" y "anterior" mueve el foco.
+const FOCUS_SCREENS: ScreenId[] = ['home', 'recipe', 'profile'];
 
 // Pantallas donde corre el reconocimiento de voz. Es la única lista: `InputLayer` enciende el
 // micrófono con ella y la ayuda contextual solo ofrece comandos de voz donde está encendido, para
-// no prometer lo que no funciona. La cámara se queda solo en `GESTURE_SCREENS`, que gasta más.
+// no prometer lo que no funciona.
 export const VOICE_SCREENS: ScreenId[] = [
   'home',
   'recipe',
   'cooking',
   'celebration',
+  'profile',
   'onboarding',
   'community',
 ];
 
-// Solo alimenta la ayuda: no bloquea comandos. Cada pantalla decide qué hace con lo que llega.
-// `help` se agrega al final en `voiceCommands`.
+// Alimenta la ayuda y la lista de comandos permitidos de la intención por LLM; no bloquea los
+// comandos de las reglas locales: cada pantalla decide qué hace con lo que llega. `help` se agrega
+// al final en `voiceCommands`.
 const VOICE_BY_SCREEN: Record<ScreenId, CommandType[]> = {
-  home: ['search', 'addPantry', 'ask', 'openCommunity'],
-  recipe: ['substitute', 'setServings', 'share', 'ask', 'whereAmI', 'openCommunity'],
+  home: [
+    'openRecipe',
+    'search',
+    'addPantry',
+    'next',
+    'previous',
+    'confirm',
+    'openProfile',
+    'openCommunity',
+    'ask',
+  ],
+  recipe: [
+    'startCooking',
+    'adapt',
+    'setServings',
+    'substitute',
+    'share',
+    'next',
+    'previous',
+    'confirm',
+    'back',
+    'goHome',
+    'ask',
+    'whereAmI',
+    'openCommunity',
+  ],
   cooking: [
     'next',
     'previous',
@@ -64,11 +103,28 @@ const VOICE_BY_SCREEN: Record<ScreenId, CommandType[]> = {
     'skip',
     'whereAmI',
   ],
-  celebration: ['rate', 'feeling', 'share', 'skip', 'openCommunity'],
-  profile: ['whereAmI', 'openCommunity'],
-  onboarding: ['next', 'previous', 'confirm', 'cancel'],
-  community: ['next', 'previous', 'whereAmI', 'applaud', 'comment'],
+  celebration: ['rate', 'feeling', 'share', 'skip', 'goHome', 'openCommunity'],
+  profile: [
+    'setPreference',
+    'setName',
+    'allergy',
+    'setAlias',
+    'next',
+    'previous',
+    'confirm',
+    'back',
+    'goHome',
+    'whereAmI',
+    'openCommunity',
+  ],
+  onboarding: ['next', 'previous', 'confirm', 'cancel', 'setName', 'allergy', 'setPreference'],
+  community: ['next', 'previous', 'whereAmI', 'applaud', 'comment', 'back', 'goHome'],
 };
+
+/** Comandos de voz que valen en la pantalla, sin `help`; es la base de `allowed` de la intención. */
+export function voiceCommandsFor(screen: ScreenId): CommandType[] {
+  return [...VOICE_BY_SCREEN[screen]];
+}
 
 export function voiceAllowed(prefs: Pick<HelpPrefs, 'activeInputs' | 'voiceDisabled'>): boolean {
   return prefs.activeInputs.includes('voz') && !prefs.voiceDisabled;
@@ -101,12 +157,43 @@ function gesture(
   return { id, hint: { icon, how, does, command } };
 }
 
+// ✌️ sostenida: volver a la pantalla anterior. No se ofrece en Cocina ni en la Bienvenida, donde
+// `back` lo decide la pantalla.
+const BACK_GESTURE = gesture('victoria_volver', '✌️', 'dos dedos en V sostenidos', 'back');
+
 function screenGestures(ctx: CommandContext) {
+  if (FOCUS_SCREENS.includes(ctx.screen)) {
+    return [
+      gesture(
+        'deslizar_siguiente',
+        '👈',
+        'desliza la mano hacia tu izquierda',
+        'next',
+        'siguiente opción',
+      ),
+      gesture(
+        'deslizar_anterior',
+        '👉',
+        'desliza la mano hacia tu derecha',
+        'previous',
+        'opción anterior',
+      ),
+      gesture(
+        'pulgar_arriba_confirmar',
+        '👍',
+        'pulgar arriba',
+        'confirm',
+        'elegir la opción marcada',
+      ),
+      ...(ctx.screen === 'home' ? [] : [BACK_GESTURE]),
+    ];
+  }
   switch (ctx.screen) {
     case 'celebration':
       return [
         gesture('pulgar_arriba_confirmar', '👍', 'pulgar arriba', 'rate', 'me gustó'),
         gesture('pulgar_arriba_confirmar', '👎', 'pulgar abajo', 'rate', 'no me gustó'),
+        BACK_GESTURE,
       ];
     case 'community':
       return [
@@ -132,6 +219,7 @@ function screenGestures(ctx: CommandContext) {
           'confirm',
           COMMAND_LABELS.applaud,
         ),
+        BACK_GESTURE,
       ];
     default:
       return [
