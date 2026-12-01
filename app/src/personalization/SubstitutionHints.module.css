@@ -7,6 +7,9 @@
 }
 
 .title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: var(--text-lg);
   font-weight: 700;
 }
@@ -21,6 +24,8 @@
 }
 
 .hint {
+  padding: 16px;
+  background: var(--color-surface);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -28,6 +33,7 @@
 
 .change {
   font-size: var(--text-md);
+  font-weight: 700;
 }
 
 .reason {

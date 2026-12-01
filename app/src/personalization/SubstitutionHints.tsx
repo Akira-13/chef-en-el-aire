@@ -4,7 +4,7 @@
 import type { Recipe } from '@chef/shared';
 import { setAdaptedRecipe } from '../core/recipes';
 import { output, profileService, useProfile } from '../core/services';
-import { Button, Card } from '../ui';
+import { Button, Card, Icon } from '../ui';
 import {
   applySubstitution,
   proposeSubstitutions,
@@ -47,7 +47,8 @@ export function SubstitutionHints({ recipe }: { recipe: Recipe }) {
   return (
     <section className={styles.hints} aria-labelledby="sustituciones-titulo">
       <h2 id="sustituciones-titulo" className={styles.title}>
-        🔄 Te sugiero cambiar
+        <Icon name="arrow-left-right" size={22} />
+        Te sugiero cambiar
       </h2>
       <ul className={styles.list}>
         {proposals.map((proposal) => (
