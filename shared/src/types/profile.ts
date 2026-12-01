@@ -13,7 +13,8 @@ export type GestureId =
   | 'deslizar_anterior'
   | 'palma_abierta_pausar'
   | 'pulgar_arriba_confirmar'
-  | 'mano_alzada_ayuda';
+  | 'mano_alzada_ayuda'
+  | 'victoria_volver';
 export type FontSize = 'normal' | 'grande' | 'extragrande';
 export type Verbosity = 'breve' | 'detallada';
 export type GestureSensitivity = 'normal' | 'alta_tolerancia';

@@ -195,6 +195,11 @@ export function thresholdLabel(row: MetricSummary): string {
 }
 
 /** Tabla de Markdown lista para pegar en el informe de usabilidad. */
+/** Una barra vertical dentro de una celda rompería la tabla de Markdown («máx. |x|»). */
+function escapeCell(text: string): string {
+  return text.replaceAll('|', '\\|');
+}
+
 export function formatSummaryMarkdown(rows: readonly MetricSummary[]): string {
   const header = [
     '| Métrica | RNF | n | p50 | p90 | p95 | Se compara | Umbral | Resultado |',
@@ -202,7 +207,7 @@ export function formatSummaryMarkdown(rows: readonly MetricSummary[]): string {
   ];
   const body = rows.map(
     (r) =>
-      `| \`${r.name}\` | ${r.rnf} | ${r.n} | ${formatMetricValue(r.p50)} | ${formatMetricValue(r.p90)} | ${formatMetricValue(r.p95)} | ${r.compared} = ${formatMetricValue(r.value)} | ${thresholdLabel(r)} | ${r.status} |`,
+      `| \`${r.name}\` | ${r.rnf} | ${r.n} | ${formatMetricValue(r.p50)} | ${formatMetricValue(r.p90)} | ${formatMetricValue(r.p95)} | ${escapeCell(r.compared)} = ${formatMetricValue(r.value)} | ${thresholdLabel(r)} | ${r.status} |`,
   );
   return [...header, ...body].join('\n');
 }

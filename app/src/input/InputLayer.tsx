@@ -11,6 +11,7 @@ import { output, profileService, useProfile } from '../core/services';
 import { showGestureNotice, speechAt } from '../output';
 import { setChannels, useChannelStore } from './channelStore';
 import { reportFallback, reportVoiceSupportAtStart } from './fallback';
+import { traceFrame } from './gestures/frameTrace';
 import {
   createGestureInterpreter,
   createHandWatcher,
@@ -80,13 +81,12 @@ export function InputLayer() {
   useEffect(() => {
     if (!voiceAllowed || useChannelStore.getState().voiceEnabled) return;
     let cancelled = false;
-    const askedAt = performance.now();
     void resolveMicrophone(mayAskMic).then(({ granted, asked }) => {
       if (cancelled) return;
       if (granted) setChannels({ voiceEnabled: true });
       else if (asked) {
         setChannels({ voice: 'error' });
-        reportFallback('not-allowed', askedAt);
+        reportFallback('not-allowed');
       }
     });
     return () => {
@@ -137,7 +137,7 @@ export function InputLayer() {
     if (!voiceWanted || offlineNoticed.current) return;
     offlineNoticed.current = true;
     setChannels({ voice: 'error' });
-    reportFallback('offline', performance.now());
+    reportFallback('offline');
   }, [voiceWanted, online]);
 
   // Rastro en la consola de por qué la voz no escucha en una pantalla que la usa.
@@ -148,7 +148,6 @@ export function InputLayer() {
 
   useEffect(() => {
     if (!voiceRuns) return;
-    const startedAt = performance.now();
     setChannels({ voice: 'on' });
     let wakeTimer: number | undefined;
     const stop = startVoice(
@@ -168,7 +167,11 @@ export function InputLayer() {
         onError(kind) {
           if (kind === 'other') return;
           setChannels({ voice: 'error' });
-          reportFallback(kind, startedAt);
+          reportFallback(kind);
+        },
+        onRecover() {
+          setChannels({ voice: 'on' });
+          output.announce({ text: 'La voz volvió a funcionar.', kind: 'info' });
         },
       },
       {
@@ -189,7 +192,6 @@ export function InputLayer() {
     if (!gesturesRun) return;
     let stop: (() => void) | undefined;
     let cancelled = false;
-    const startedAt = performance.now();
     const interpreter = createGestureInterpreter({
       ...sensitivity,
       onActivate() {
@@ -206,6 +208,7 @@ export function InputLayer() {
       stop = startGestures({
         onFrame(frame, t) {
           const detectedAt = performance.now();
+          traceFrame(frame, t);
           const channels = useChannelStore.getState();
           if (channels.camera !== 'on') setChannels({ camera: 'on' });
           if (Date.now() < channels.gesturesLockedUntil) {
@@ -240,7 +243,7 @@ export function InputLayer() {
         },
         onError(kind) {
           setChannels({ camera: 'error' });
-          reportFallback(kind, startedAt);
+          reportFallback(kind);
         },
       });
     });

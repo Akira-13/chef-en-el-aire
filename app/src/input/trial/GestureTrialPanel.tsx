@@ -2,11 +2,12 @@
 // cada gesto básico y 5 minutos de cocina para contar falsos positivos. Se abre sobre el Inicio,
 // donde los comandos de la prueba no mueven la pantalla. No guarda video ni imágenes (RNF-11).
 
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { useCommands } from '../../core/commandBus';
 import { useProfile } from '../../core/services';
 import { Button } from '../../ui';
 import { useChannelStore } from '../channelStore';
+import { latestFrame, setFrameTrace, traceBetween, type TraceFrame } from '../gestures/frameTrace';
 import { downloadFile } from './download';
 import {
   BASIC_GESTURES,
@@ -24,6 +25,8 @@ import { sanitizeParticipant } from './voiceTrial';
 
 const FEEDBACK_MS = 1500;
 const TICK_MS = 250;
+/** Del rastro de cada intento se guarda también este tiempo antes de que empiece. */
+const TRACE_LEAD_MS = 1500;
 
 // Gesto del perfil que necesita cada gesto básico (los nombres vienen de AccessibilityPrefs).
 const PROFILE_GESTURE = {
@@ -35,6 +38,15 @@ const PROFILE_GESTURE = {
 
 function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
+}
+
+/** Qué ve la cámara ahora mismo: sirve para saber si un gesto no sale porque no llega imagen. */
+function describeCamera(frame: ReturnType<typeof latestFrame>, now: number): string {
+  if (!frame || now - frame.t > 1500) return 'no llegan imágenes de la cámara';
+  if (!frame.hand) return 'no se ve la mano';
+  return frame.category && frame.category !== 'None'
+    ? `mano visible (${frame.category})`
+    : 'mano visible, sin gesto claro';
 }
 
 function describe(attempt: GestureAttempt): string {
@@ -65,14 +77,30 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
     (g) => !prefs.enabledGestures.includes(PROFILE_GESTURE[g.id]),
   );
 
+  // Rastro de la muñeca por intento, para ver por qué se confunden los gestos (sin imágenes).
+  const askedAt = useRef(0);
+  const traces = useRef<Record<number, TraceFrame[]>>({});
+  useEffect(() => {
+    setFrameTrace(true);
+    return () => setFrameTrace(false);
+  }, []);
+
   function showResult(attempt: GestureAttempt | null): void {
     if (!attempt) return;
+    if (!attempt.skipped) {
+      traces.current[attempt.number] = traceBetween(
+        askedAt.current - TRACE_LEAD_MS,
+        performance.now(),
+        askedAt.current,
+      );
+    }
     setFeedback(describe(attempt));
     setPhase('feedback');
   }
 
   function ask(): void {
-    repetitions.begin(performance.now());
+    askedAt.current = performance.now();
+    repetitions.begin(askedAt.current);
     setPhase('asking');
   }
 
@@ -104,7 +132,7 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
 
   // El reloj de la sesión de cocina se actualiza solo y se detiene a los 5 minutos.
   useEffect(() => {
-    if (mode !== 'cooking' || !cooking.running()) return;
+    if (mode !== 'cooking') return;
     const id = window.setInterval(() => {
       cooking.tick(performance.now());
       refresh();
@@ -115,10 +143,17 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
   function exportResults(): void {
     const code = sanitizeParticipant(participant);
     const data = exportGestureTrial(repetitions, cooking, code, new Date(), performance.now());
-    downloadFile(`${code ?? 'prueba'}-prueba-gestos.json`, JSON.stringify(data, null, 2));
+    // `frames`: por intento, [ms desde que se pidió, x, y, gesto] de cada fotograma. Va en una sola
+    // línea para que el archivo siga siendo legible.
+    const json = JSON.stringify(data, null, 2).replace(
+      /\n\}$/,
+      `,\n  "frames": ${JSON.stringify(traces.current)}\n}`,
+    );
+    downloadFile(`${code ?? 'prueba'}-prueba-gestos.json`, json);
   }
 
   function restart(): void {
+    traces.current = {};
     setRepetitions(createGestureRepetitions(newSeed()));
     setCooking(createCookingSession());
     setPhase('idle');
@@ -131,6 +166,7 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
   const answered = repetitions.attempts().length;
   const hasData = answered > 0 || cooking.started();
   const cookingSummary = cooking.summary(performance.now());
+  const cameraLine = describeCamera(latestFrame(), performance.now());
 
   return (
     <section className={styles.panel} aria-labelledby="gesture-trial-title">
@@ -190,6 +226,11 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
                 : phase === 'feedback'
                   ? feedback
                   : 'Pulsa «Empezar»'}
+          </p>
+          <p className={styles.note}>
+            Entre un intento y otro baja la mano fuera de la cámara. Mantén la mano a media altura,
+            con la muñeca dentro de la imagen. Para deslizar: muestra la mano, espera un instante y
+            desliza rápido, como pasando una página.
           </p>
           <div className={styles.row}>
             {phase === 'idle' && !finished && <Button onClick={ask}>Empezar</Button>}
@@ -273,6 +314,7 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
               {lastGesture && cooking.running() ? ` (último: ${lastGesture})` : ''}
             </li>
             <li>Gestos intencionales marcados: {cookingSummary.intentionalMarks}</li>
+            <li>Cámara: {cameraLine}</li>
             {cookingSummary.missedIntentional > 0 && (
               <li>Intencionales no detectados: {cookingSummary.missedIntentional}</li>
             )}

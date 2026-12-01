@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Command } from '@chef/shared';
 import { commandBus } from '../../core/commandBus';
 import { setChannels } from '../channelStore';
+import { traceFrame } from '../gestures/frameTrace';
 import { generateGestureRequests } from './gestureTrial';
 import { GestureTrialPanel } from './GestureTrialPanel';
 
@@ -142,6 +143,24 @@ describe('5 minutos de cocina (RNF-05)', () => {
     expect(container.textContent).toContain('Falsos positivos: 1');
   });
 
+  it('muestra qué ve la cámara: sin imágenes, sin mano, o la mano con su gesto', () => {
+    click('5 minutos de cocina');
+    advance(500);
+    expect(container.textContent).toContain('Cámara: no llegan imágenes de la cámara');
+
+    traceFrame({ category: null, wristX: null, wristY: null }, performance.now());
+    advance(500);
+    expect(container.textContent).toContain('Cámara: no se ve la mano');
+
+    traceFrame({ category: 'Open_Palm', wristX: 0.5, wristY: 0.5 }, performance.now());
+    advance(500);
+    expect(container.textContent).toContain('Cámara: mano visible (Open_Palm)');
+
+    traceFrame({ category: 'None', wristX: 0.5, wristY: 0.5 }, performance.now());
+    advance(500);
+    expect(container.textContent).toContain('Cámara: mano visible, sin gesto claro');
+  });
+
   it('el botón de intencional solo sirve con la sesión en marcha', () => {
     click('5 minutos de cocina');
     expect(button('Gesto intencional').disabled).toBe(true);
@@ -155,6 +174,40 @@ describe('5 minutos de cocina (RNF-05)', () => {
     advance(5 * 60 * 1000 + 500);
     expect(container.textContent).toContain('Sesión terminada');
     expect(container.textContent).toContain('Falsos positivos: 0 en 5:00 · cumple');
+  });
+});
+
+describe('indicaciones y rastro de la mano', () => {
+  it('recuerda bajar la mano entre intentos y cómo deslizar', () => {
+    expect(container.textContent).toContain('baja la mano fuera de la cámara');
+    expect(container.textContent).toContain('con la muñeca dentro de la imagen');
+    expect(container.textContent).toContain('espera un instante y desliza');
+  });
+
+  it('guarda por intento la muñeca y el gesto de cada fotograma, sin imágenes', () => {
+    click('Empezar');
+    traceFrame({ category: 'Open_Palm', wristX: 0.5123, wristY: 0.4 }, performance.now() - 500);
+    advance(100);
+    traceFrame({ category: 'None', wristX: 0.3, wristY: 0.4 }, performance.now());
+    gesture({ type: 'cancel' });
+    click('Exportar');
+    const json = (download.mock.calls[0] as [string, string])[1];
+    const data = JSON.parse(json);
+    const frames = data.frames['1'] as [number, number, number, string][];
+    expect(frames).toHaveLength(2);
+    expect(frames[0]).toEqual([-500, 0.512, 0.4, 'Open_Palm']);
+    expect(frames[1]![3]).toBe('None');
+    // Las repeticiones siguen en el archivo y no se guarda nada más que coordenadas y nombres.
+    expect(data.repetitions.attempts[0]).toMatchObject({ hit: false, recognized: 'cancel' });
+    expect(Object.keys(data)).toEqual(expect.arrayContaining(['kind', 'repetitions', 'frames']));
+  });
+
+  it('un intento saltado no guarda rastro', () => {
+    click('Empezar');
+    click('Saltar');
+    click('Exportar');
+    const data = JSON.parse((download.mock.calls[0] as [string, string])[1]);
+    expect(data.frames).toEqual({});
   });
 });
 

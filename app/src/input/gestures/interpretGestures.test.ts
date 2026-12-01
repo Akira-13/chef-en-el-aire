@@ -78,6 +78,13 @@ describe('interpretación de gestos (CA-15.1, CA-15.2)', () => {
     expect(run(move(userLeft[1]!, userLeft[0]!, 6))).toEqual([{ type: 'previous' }]);
   });
 
+  it('con sensibilidad normal basta un 17 % del ancho, pero no un 14 %', () => {
+    const [from] = userLeft as [number, number];
+    const sign = userLeft[1]! > userLeft[0]! ? 1 : -1;
+    expect(run(move(from, from + sign * 0.17, 5))).toEqual([{ type: 'next' }]);
+    expect(run(move(from, from + sign * 0.14, 5))).toEqual([]);
+  });
+
   it('un movimiento lento o corto no es deslizamiento', () => {
     expect(run(move(0.45, 0.55, 6))).toEqual([]);
     expect(run(move(0.2, 0.6, 30))).toEqual([]);
@@ -170,6 +177,45 @@ describe('robustez ante cuadros dudosos y movimientos que no son gestos', () => 
 
   it('mover la mano con el pulgar levantado no desliza', () => {
     expect(run(move(from, to, 6, 'Thumb_Up'))).toEqual([]);
+  });
+
+  const lost: GestureFrame = { category: null, wristX: null, wristY: null };
+
+  it('un cuadro sin mano en medio del deslizamiento no lo corta', () => {
+    const frames = move(from, to, 6);
+    // Se pierde la muñeca en el segundo cuadro del movimiento, como pasa al moverla rápido.
+    frames.splice(6, 1, lost);
+    expect(run(frames)).toEqual([{ type: 'next' }]);
+  });
+
+  it('dos cuadros perdidos seguidos tampoco lo cortan', () => {
+    const frames = move(from, to, 8);
+    frames.splice(6, 2, lost, lost);
+    expect(run(frames)).toEqual([{ type: 'next' }]);
+  });
+
+  it('si la mano falta más de 300 ms se empieza de cero', () => {
+    const away = Array.from({ length: 8 }, () => lost);
+    // La mano vuelve moviéndose: es una mano que entra, y al entrar no cuenta como deslizamiento.
+    const frames = [...hold('None', 5, from), ...away, ...enterMoving(from, to, 6)];
+    expect(run(frames)).toEqual([]);
+  });
+
+  it('si falta mucho entre dos cuadros con mano, la mano que vuelve es nueva', () => {
+    const interpreter = createGestureInterpreter();
+    const prefs = ALL;
+    interpreter.update({ category: 'None', wristX: from, wristY: 0.5 }, 0, COOKING, prefs);
+    interpreter.update(lost, 100, COOKING, prefs);
+    // Vuelve 2 s después, ya movida: antes habría sumado al recorrido anterior.
+    const out = [0.5, 0.58, 0.66, 0.7].map((x, i) =>
+      interpreter.update(
+        { category: 'None', wristX: x, wristY: 0.5 },
+        2100 + i * 50,
+        COOKING,
+        prefs,
+      ),
+    );
+    expect(out.every((command) => command === null)).toBe(true);
   });
 });
 

@@ -66,6 +66,8 @@ export interface VoiceHandlers {
   /** `text` es lo dicho sin la palabra de activación. */
   onCommand(command: Command, extra: VoiceExtra, text: string): void;
   onError(kind: VoiceErrorKind, detail: string): void;
+  /** La voz volvió a funcionar después de avisar de un error de red. */
+  onRecover?(): void;
   /** Se escuchó "chef" solo y se espera el comando. */
   onWake?(): void;
   /** Recibe cada frase antes de la palabra de activación; true si la consumió. */
@@ -89,6 +91,13 @@ const DUPLICATE_WINDOW_MS = 2000;
  * que no es un comando conocido espera este tiempo por si la frase continúa.
  */
 export const QUESTION_JOIN_MS = 1500;
+/**
+ * Chrome devuelve «network» también por fallos pasajeros del servicio de voz, con internet. No se
+ * avisa hasta el tercero seguido, y entre intentos se espera más cada vez (1 s, 2 s, 4 s… hasta 8 s).
+ */
+export const NETWORK_FAILURES_BEFORE_NOTICE = 3;
+const NETWORK_RETRY_MS = 1000;
+const NETWORK_RETRY_MAX_MS = 8000;
 
 // Rastro en la consola (nivel Verbose de DevTools) de qué se oyó y qué se hizo con cada frase:
 // sin él no hay forma de saber si falló el reconocimiento o la interpretación.
@@ -129,6 +138,20 @@ export function startVoice(
   let lastCommand = { text: '', at: -Infinity };
   let question: PendingQuestion | null = null;
   let questionTimer: number | undefined;
+  let networkFailures = 0;
+  let networkNoticed = false;
+  /** Espera antes de reabrir el micrófono tras un error de red. */
+  let restartDelay = 0;
+
+  /** El servicio respondió (hubo resultado o un «no-speech»): se acaba la racha de fallos. */
+  function reachable(): void {
+    networkFailures = 0;
+    restartDelay = 0;
+    if (!networkNoticed) return;
+    networkNoticed = false;
+    trace('el servicio de voz respondió de nuevo');
+    handlers.onRecover?.();
+  }
 
   recognition.lang = LANGS[langIndex]!;
   recognition.continuous = true;
@@ -224,6 +247,7 @@ export function startVoice(
   }
 
   recognition.onresult = (event) => {
+    reachable();
     window.clearTimeout(silenceTimer);
     // Mientras el usuario siga hablando, la pregunta pendiente sigue esperando el resto.
     if (question) waitForRest();
@@ -258,6 +282,7 @@ export function startVoice(
 
   recognition.onerror = ({ error }) => {
     trace('error del reconocimiento:', error);
+    if (error === 'no-speech') reachable();
     if (error === 'no-speech' || error === 'aborted') return;
     if (error === 'language-not-supported' && langIndex < LANGS.length - 1) {
       recognition.lang = LANGS[++langIndex]!;
@@ -267,8 +292,14 @@ export function startVoice(
       fatal = true;
       handlers.onError('not-allowed', error);
     } else if (error === 'network') {
-      fatal = true;
-      handlers.onError('network', error);
+      // No es definitivo: se reintenta con espera creciente y solo se avisa si sigue fallando.
+      networkFailures++;
+      restartDelay = Math.min(NETWORK_RETRY_MS * 2 ** (networkFailures - 1), NETWORK_RETRY_MAX_MS);
+      trace('error de red', networkFailures, 'seguido(s); reintento en', restartDelay, 'ms');
+      if (networkFailures >= NETWORK_FAILURES_BEFORE_NOTICE && !networkNoticed) {
+        networkNoticed = true;
+        handlers.onError('network', error);
+      }
     } else {
       handlers.onError('other', error);
     }
@@ -289,6 +320,13 @@ export function startVoice(
     handled = new Set();
     firstInterim = new Map();
     if (stopped || fatal) return;
+    if (restartDelay > 0) {
+      const delay = restartDelay;
+      restartDelay = 0;
+      trace('sesión terminada por la red; se reabre en', delay, 'ms');
+      restartTimer = window.setTimeout(restart, delay);
+      return;
+    }
     trace('sesión terminada; se reabre el micrófono');
     try {
       recognition.start();

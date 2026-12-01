@@ -2,6 +2,7 @@
 
 import { FilesetResolver, GestureRecognizer } from '@mediapipe/tasks-vision';
 import { enqueueMediaRequest } from '../mediaQueue';
+import { createFrameGate } from './frameGate';
 import type { GestureFrame } from './interpretGestures';
 
 const WASM_PATH = '/wasm';
@@ -53,14 +54,14 @@ export function startGestures(handlers: GestureHandlers): () => void {
       : requestAnimationFrame(onFrame);
   }
 
-  let lastProcessed = 0;
+  // Con la cámara a 30 fps, «50 ms desde el último» deja pasar solo 15 fps: ver frameGate.
+  const gate = createFrameGate(FRAME_INTERVAL_MS);
   let frames = 0;
 
   function onFrame(): void {
     if (stopped || !recognizer) return;
     const now = performance.now();
-    if (now - lastProcessed >= FRAME_INTERVAL_MS && video.readyState >= 2) {
-      lastProcessed = now;
+    if (video.readyState >= 2 && gate.accept(now)) {
       frames++;
       const result = recognizer.recognizeForVideo(video, now);
       const top = result.gestures[0]?.[0];

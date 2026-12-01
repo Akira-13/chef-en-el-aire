@@ -21,7 +21,6 @@ export function ChannelStatus() {
       output.announce({ text: 'Voz desactivada.', kind: 'info' });
       return;
     }
-    const askedAt = performance.now();
     if (await requestMicrophone()) {
       setChannels({ voiceEnabled: true });
       output.announce({
@@ -30,7 +29,7 @@ export function ChannelStatus() {
       });
     } else {
       setChannels({ voice: 'error' });
-      reportFallback('not-allowed', askedAt);
+      reportFallback('not-allowed');
     }
   }
 
