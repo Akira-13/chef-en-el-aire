@@ -399,6 +399,128 @@
   font-size: var(--text-lg);
 }
 
+/* Los pasos con bloque extra son más altos: se alinean arriba y se desplazan con la pantalla. */
+.onboarding[data-extra] {
+  align-items: stretch;
+  margin-block: 0;
+  text-align: start;
+}
+
+.welcomeHero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.welcomeMark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--color-cream);
+  font-size: 2rem;
+}
+
+.eyebrow {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.welcomeTitle {
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.permissions,
+.gestureLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.permTitle {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.permRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--color-chip);
+}
+
+.permIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-size: 1.4rem;
+}
+
+.permText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.permText strong {
+  font-size: var(--text-md);
+}
+
+.permState {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.gestureGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gestureCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 8px;
+  border-radius: 16px;
+  background: var(--color-chip);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.gestureArt {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
 /* ---------- Cabecera del inicio y carga de pantallas perezosas ---------- */
 .headerActions {
   display: flex;

@@ -62,6 +62,21 @@ describe('OnboardingScreen (HU-36)', () => {
     expect(heading()).toBe('¡Listo para cocinar!');
   });
 
+  it('la primera pantalla da la bienvenida y explica el uso de micrófono y cámara (HU-36, RNF-11)', () => {
+    expect(heading()).toBe('¡Hola, Chef!');
+    expect(container.textContent).toContain('Micrófono');
+    expect(container.textContent).toContain('Cámara');
+    expect(container.textContent).toContain('nunca sale de tu teléfono');
+  });
+
+  it('el paso del gesto muestra solo los 4 gestos que reconoce la app (RF-20, RF-22)', async () => {
+    await press('Continuar');
+    await press('Continuar');
+    const names = [...container.querySelectorAll('li strong')].map((n) => n.textContent);
+    expect(names).toEqual(['Siguiente', 'Anterior', 'Pausar', 'Confirmar']);
+    expect(container.textContent).not.toContain('Temporizador');
+  });
+
   it('se puede completar solo con toques: ningún canal es obligatorio (RF-24)', async () => {
     await press('Continuar');
     await press('Continuar');
