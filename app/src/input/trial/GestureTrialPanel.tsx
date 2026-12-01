@@ -5,6 +5,7 @@
 import { useEffect, useReducer, useState } from 'react';
 import { useCommands } from '../../core/commandBus';
 import { useProfile } from '../../core/services';
+import { Icon } from '../../ui/icons';
 import { Button } from '../../ui';
 import { useChannelStore } from '../channelStore';
 import { downloadFile } from './download';
@@ -183,13 +184,17 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
             {answered} de {repetitions.total}
           </progress>
           <p className={styles.prompt} aria-live="polite">
-            {finished
-              ? 'Prueba terminada'
-              : phase === 'asking' && current
-                ? `${current.icon} ${current.how}`
-                : phase === 'feedback'
-                  ? feedback
-                  : 'Pulsa «Empezar»'}
+            {finished ? (
+              'Prueba terminada'
+            ) : phase === 'asking' && current ? (
+              <>
+                <Icon name={current.icon} size={24} /> {current.how}
+              </>
+            ) : phase === 'feedback' ? (
+              feedback
+            ) : (
+              'Pulsa «Empezar»'
+            )}
           </p>
           <div className={styles.row}>
             {phase === 'idle' && !finished && <Button onClick={ask}>Empezar</Button>}

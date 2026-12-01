@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessibilityPrefs, CommandContext } from '@chef/shared';
+import { ICON_NAMES } from '../ui/icons';
 import { gestureFor, helpFor, helpSpeech } from './help';
 
 type Prefs = Parameters<typeof helpFor>[1];
@@ -35,7 +36,7 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
   it('con una alerta, el pulgar arriba dice "listo"', () => {
     const help = helpFor({ ...COOKING, alertActive: true }, PREFS);
     expect(help.voice[0]).toBe('listo');
-    expect(help.gestures.find((g) => g.icon === '👍')?.does).toBe('listo');
+    expect(help.gestures.find((g) => g.icon === 'thumbs-up')?.does).toBe('listo');
   });
 
   it('solo muestra los gestos habilitados y en pantallas con cámara', () => {
@@ -72,7 +73,7 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
   });
 
   it('sugiere el gesto equivalente a un comando (CA-14.2)', () => {
-    expect(gestureFor('next', COOKING, PREFS)?.icon).toBe('👈');
+    expect(gestureFor('next', COOKING, PREFS)?.icon).toBe('arrow-left');
     expect(gestureFor('repeat', COOKING, PREFS)).toBeUndefined();
   });
 
@@ -81,6 +82,16 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
     expect(voice).toContain('para … porciones');
     expect(voice).toContain('publica / comparte');
     expect(voice).toContain('abre la comunidad');
+  });
+});
+
+describe('íconos de los gestos de la ayuda (RF-14)', () => {
+  it('cada gesto usa un nombre de ícono válido y ninguno es un emoji', () => {
+    for (const screen of ['cooking', 'celebration', 'community'] as const) {
+      for (const g of helpFor({ ...COOKING, screen }, PREFS).gestures) {
+        expect(ICON_NAMES).toContain(g.icon);
+      }
+    }
   });
 });
 
@@ -102,9 +113,9 @@ describe('ayuda de la Comunidad (CA-28.2)', () => {
     expect(
       helpFor(COMMUNITY, PREFS).gestures.map(({ icon, command, does }) => [icon, command, does]),
     ).toEqual([
-      ['👈', 'next', 'siguiente publicación'],
-      ['👉', 'previous', 'publicación anterior'],
-      ['👍', 'confirm', 'aplaude'],
+      ['arrow-left', 'next', 'siguiente publicación'],
+      ['arrow-right', 'previous', 'publicación anterior'],
+      ['thumbs-up', 'confirm', 'aplaude'],
     ]);
   });
 });

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useCommands } from '../core/commandBus';
 import { getCommandContext, useCommandContext } from '../core/commandContext';
 import { output, profileService } from '../core/services';
+import { Icon } from '../ui/icons';
 import { helpFor, helpSpeech, type HelpContent } from './help';
 import styles from './input.module.css';
 
@@ -33,7 +34,9 @@ export function HelpPanel() {
       </h2>
       {content.voice.length > 0 && (
         <>
-          <h3 className={styles.helpHeading}>🎙️ Di «chef» y luego…</h3>
+          <h3 className={styles.helpHeading}>
+            <Icon name="mic" size={20} /> Di «chef» y luego…
+          </h3>
           <ul className={styles.helpVoice}>
             {content.voice.map((label) => (
               <li key={label}>{label}</li>
@@ -49,7 +52,7 @@ export function HelpPanel() {
             {content.gestures.map((g) => (
               <li key={`${g.icon}-${g.does}`}>
                 <span className={styles.helpIcon} aria-hidden="true">
-                  {g.icon}
+                  <Icon name={g.icon} size={40} />
                 </span>
                 <span>
                   <strong>{g.does}</strong>: {g.how}
