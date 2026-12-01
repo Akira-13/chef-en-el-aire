@@ -15,20 +15,30 @@ import { output, useProfile } from '../core/services';
 import { pantryStatus, type IngredientStatus } from '../personalization';
 import { SubstitutionHints } from '../personalization/SubstitutionHints';
 import { useVoiceSubstitution } from '../personalization/useVoiceSubstitution';
-import { Button, Chip, IconButton, Screen } from '../ui';
-import { DIFFICULTY_LABELS, recipeArt } from '../ui/labels';
+import { Button, Chip, Icon, IconButton, Screen, type IconName } from '../ui';
+import { DIFFICULTY_LABELS, recipeIcon } from '../ui/labels';
 import styles from './recipe.module.css';
 import shared from './shared.module.css';
 
 const STATUS_LABELS: Record<IngredientStatus, string> = {
-  have: 'tengo',
-  missing: 'falta',
-  substitute: 'sustituir',
+  have: 'Tengo',
+  missing: 'Falta',
+  substitute: 'Sustituir',
 };
+
+const STATUS_ICONS: Record<IngredientStatus, IconName> = {
+  have: 'check',
+  missing: 'shopping-bag',
+  substitute: 'arrow-left-right',
+};
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 function describeFinding(finding: AllergenFinding): string {
   const who = finding.source === 'diner' ? `para ${finding.diner}` : 'para ti';
-  return `${finding.ingredientName}: ${ALLERGEN_LABELS[finding.allergen]} (${who})`;
+  return `${capitalize(finding.ingredientName)}: ${ALLERGEN_LABELS[finding.allergen]} (${who})`;
 }
 
 /** Control de − y + para cambiar las porciones (RF-05); cada botón mide al menos 44 px. */
@@ -40,28 +50,24 @@ function ServingsStepper({
   onChange: (servings: number) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Porciones"
-      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}
-    >
+    <div role="group" aria-label="Porciones" className={styles.servings}>
       <IconButton
         aria-label="Quitar una porción"
+        icon="minus"
+        className={styles.stepButton}
         disabled={servings <= MIN_SERVINGS}
         onClick={() => onChange(servings - 1)}
-      >
-        −
-      </IconButton>
-      <span>
+      />
+      <span className={styles.servingsText}>
         {servings} {servings === 1 ? 'porción' : 'porciones'}
       </span>
       <IconButton
         aria-label="Añadir una porción"
+        icon="plus"
+        className={styles.stepButton}
         disabled={servings >= MAX_SERVINGS}
         onClick={() => onChange(servings + 1)}
-      >
-        +
-      </IconButton>
+      />
     </div>
   );
 }
@@ -120,15 +126,13 @@ export function RecipeScreen() {
   }
 
   const statusById = pantryStatus(recipe, profile);
+  const readyCount = Object.values(statusById).filter((state) => state === 'have').length;
 
   return (
     <Screen
       title={recipe.name}
-      header={
-        <IconButton aria-label="Volver" onClick={() => navigate(-1)}>
-          ←
-        </IconButton>
-      }
+      header={<IconButton aria-label="Volver" icon="arrow-left" onClick={() => navigate(-1)} />}
+      fixed
       footer={
         blocked ? (
           <Button variant="secondary" size="lg" block onClick={() => setRiskAccepted(true)}>
@@ -136,8 +140,12 @@ export function RecipeScreen() {
           </Button>
         ) : (
           <>
-            <Button size="lg" block onClick={() => navigate(`/cocinar/${recipe.id}`)}>
-              <span aria-hidden="true">👩‍🍳</span>{' '}
+            <Button
+              size="lg"
+              block
+              icon="cooking-pot"
+              onClick={() => navigate(`/cocinar/${recipe.id}`)}
+            >
               {resumeStep > 0 ? `Seguir en el paso ${resumeStep + 1}` : 'Empezar a cocinar'}
             </Button>
             {resumeStep > 0 && (
@@ -156,49 +164,79 @@ export function RecipeScreen() {
         )
       }
     >
-      <div className={shared.hero}>
-        <span className={shared.heroArt} aria-hidden="true">
-          {recipeArt(recipe.id)}
-        </span>
-        <h1 className={shared.title}>{recipe.name}</h1>
-        <p className={shared.muted}>
-          {recipe.totalMinutes} min · {DIFFICULTY_LABELS[recipe.difficulty]}
-        </p>
-        <ServingsStepper servings={recipe.servings} onChange={changeServings} />
-        {scaling.scaledOnly ? (
-          <Chip tone="have">Para {recipe.servings} porciones</Chip>
-        ) : (
-          isAdapted && <Chip tone="have">Receta adaptada</Chip>
-        )}
+      <div className={styles.cover}>
+        <Icon name={recipeIcon(recipe.id)} size={72} />
+        <ul className={styles.coverChips} aria-label="Datos de la receta">
+          <li>
+            <Icon name="clock" size={18} />
+            {recipe.totalMinutes} min
+          </li>
+          <li>
+            <Icon name="utensils" size={18} />
+            {recipe.servings} {recipe.servings === 1 ? 'porción' : 'porciones'}
+          </li>
+          <li>
+            <Icon name="flame" size={18} />
+            {capitalize(DIFFICULTY_LABELS[recipe.difficulty])}
+          </li>
+        </ul>
       </div>
+
+      <h1 className={styles.title}>{recipe.name}</h1>
+      {(scaling.scaledOnly || isAdapted) && (
+        <Chip tone="have" className={styles.versionChip}>
+          {scaling.scaledOnly ? `Para ${recipe.servings} porciones` : 'Receta adaptada'}
+        </Chip>
+      )}
+
+      <ServingsStepper servings={recipe.servings} onChange={changeServings} />
 
       {warnings.length > 0 && (
         <section className={styles.allergenWarning} aria-labelledby="allergen-title">
           <h2 id="allergen-title" className={styles.allergenTitle}>
-            <span aria-hidden="true">⚠️</span> Cuidado: contiene alérgenos de tu perfil
+            <Icon name="triangle-alert" size={22} />
+            Cuidado: contiene alérgenos de tu perfil
           </h2>
           <ul className={styles.allergenList}>
             {warnings.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}
           </ul>
-          {blocked && <p>Adáptala con IA o confirma que quieres cocinarla igual.</p>}
+          {blocked && (
+            <>
+              <p>Adáptala con IA o confirma que quieres cocinarla igual.</p>
+              <p className={styles.voiceHint}>
+                <Icon name="mic" size={16} />
+                También puedes decir «confirmo».
+              </p>
+            </>
+          )}
         </section>
       )}
 
       <AdaptationPanel recipe={recipe} servings={recipe.servings} />
 
-      <h2 className={shared.sectionTitle}>Ingredientes</h2>
+      <div className={styles.ingredientsHeader}>
+        <h2 className={shared.sectionTitle}>Ingredientes</h2>
+        <Chip className={styles.readyCount}>
+          {readyCount} de {recipe.ingredients.length} listos
+        </Chip>
+      </div>
       <ul className={styles.ingredientList}>
         {recipe.ingredients.map((ingredient) => {
           const state = statusById[ingredient.id] ?? 'missing';
           return (
             <li key={ingredient.id} className={styles.ingredient}>
-              <span>
-                {ingredient.quantity > 0 && `${ingredient.quantity} ${ingredient.unit} · `}
-                {ingredient.name}
-              </span>
+              <div className={styles.ingredientText}>
+                <span className={styles.ingredientName}>{capitalize(ingredient.name)}</span>
+                {ingredient.quantity > 0 && (
+                  <span className={styles.ingredientQuantity}>
+                    {ingredient.quantity} {ingredient.unit}
+                  </span>
+                )}
+              </div>
               <Chip tone={state} className={styles.ingredientChip}>
+                <Icon name={STATUS_ICONS[state]} size={16} />
                 {STATUS_LABELS[state]}
               </Chip>
             </li>
