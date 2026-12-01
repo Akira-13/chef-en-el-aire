@@ -1,12 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AssistantUnavailable, LLMProviderId, Recipe } from '@chef/shared';
 import { createApp } from './app';
 import { createCommunityStore } from './community/store';
+import { SECURITY_HEADERS } from './securityHeaders';
 import type { LLMProvider } from './llm/LLMProvider';
 
 let server: Server;
@@ -114,5 +116,59 @@ describe('estado del servidor', () => {
   it('informa que la Comunidad no puede escribir si el archivo es inaccesible', async () => {
     const body = await health((dir) => join(dir, 'bloqueado', 'community.json'));
     expect(body.community).toEqual({ writable: false });
+  });
+});
+
+describe('cabeceras de seguridad', () => {
+  it('/api/health las envía, sin HSTS porque el servidor local no usa HTTPS', async () => {
+    const res = await fetch(`${baseUrl}/api/health`);
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("media-src 'self' blob:");
+    expect(csp).toContain("img-src 'self' data: blob:");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    expect(res.headers.get('permissions-policy')).toBe('camera=(self), microphone=(self)');
+    expect(res.headers.has('strict-transport-security')).toBe(false);
+  });
+
+  it('también están en `/` con la PWA servida y en las respuestas de error', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'chef-dist-'));
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Chef</title>');
+    const app = createApp({ serveApp: true, appDist: dist, llmLog: () => {} }).listen(0);
+    await new Promise<void>((resolve) => app.once('listening', resolve));
+    try {
+      const origin = `http://localhost:${(app.address() as AddressInfo).port}`;
+      for (const path of ['/', '/ruta-de-la-pwa', '/api/no-existe']) {
+        const res = await fetch(`${origin}${path}`);
+        expect(res.headers.get('content-security-policy'), path).toContain(
+          "frame-ancestors 'none'",
+        );
+        expect(res.headers.get('cross-origin-opener-policy'), path).toBe('same-origin');
+        expect(res.headers.get('x-content-type-options'), path).toBe('nosniff');
+        expect(res.headers.has('strict-transport-security'), path).toBe(false);
+      }
+      expect((await fetch(`${origin}/`)).status).toBe(200);
+    } finally {
+      app.close();
+      rmSync(dist, { recursive: true, force: true });
+    }
+  });
+
+  it('vercel.json envía las mismas cabeceras más HSTS (el servidor local no usa HTTPS)', () => {
+    const config = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../../vercel.json', import.meta.url)), 'utf8'),
+    ) as { headers: { source: string; headers: { key: string; value: string }[] }[] };
+    const rule = config.headers.find((h) => h.source === '/(.*)');
+    const sent = Object.fromEntries(rule!.headers.map((h) => [h.key.toLowerCase(), h.value]));
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      expect(sent[name.toLowerCase()], name).toBe(value);
+    }
+    expect(sent['strict-transport-security']).toMatch(/^max-age=\d+/);
   });
 });
