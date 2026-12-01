@@ -3,6 +3,7 @@
 
 export const METRIC_NAMES = [
   'voice.commandToRender', // RNF-01: fin de la frase → cambio en pantalla
+  'voice.intent', // RNF-01: frase sin regla → respuesta de la intención por LLM
   'gesture.toAction', // RNF-02: gesto reconocido → acción
   'gesture.fps', // RNF-02: cuadros por segundo del reconocedor
   'llm.thinking', // RNF-03: petición → indicador "pensando…"

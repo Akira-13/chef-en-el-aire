@@ -121,11 +121,6 @@ const VOICE_BY_SCREEN: Record<ScreenId, CommandType[]> = {
   community: ['next', 'previous', 'whereAmI', 'applaud', 'comment', 'back', 'goHome'],
 };
 
-/** Comandos de voz que valen en la pantalla, sin `help`; es la base de `allowed` de la intención. */
-export function voiceCommandsFor(screen: ScreenId): CommandType[] {
-  return [...VOICE_BY_SCREEN[screen]];
-}
-
 export function voiceAllowed(prefs: Pick<HelpPrefs, 'activeInputs' | 'voiceDisabled'>): boolean {
   return prefs.activeInputs.includes('voz') && !prefs.voiceDisabled;
 }
@@ -135,7 +130,8 @@ function voiceHere(screen: ScreenId, prefs: Pick<HelpPrefs, 'activeInputs' | 'vo
   return voiceAllowed(prefs) && VOICE_SCREENS.includes(screen);
 }
 
-function voiceCommands(ctx: CommandContext, prefs: HelpPrefs): CommandType[] {
+/** Comandos de voz que valen ahora, con los del contexto (temporizadores, alerta) y `help`. */
+export function voiceCommands(ctx: CommandContext, prefs: HelpPrefs): CommandType[] {
   const commands = [...VOICE_BY_SCREEN[ctx.screen]];
   if (ctx.screen === 'cooking') {
     if (ctx.alertActive) commands.unshift('dismissAlert');

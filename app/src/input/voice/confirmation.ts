@@ -53,24 +53,27 @@ export function createConfirmation() {
   function fail(): void {
     const current = clearPending();
     if (!current) return;
+    countFailure('No hice nada. Repite la orden con «chef».', current.command);
+  }
+
+  /** Cuenta un fallo de voz y, al segundo seguido, sugiere el canal alterno (RF-19). */
+  function countFailure(message: string, command?: Command): void {
     failures++;
     void profileService.recordEvent({ type: 'commandFailed', channel: 'voice' });
     if (failures < FAILURES_BEFORE_HINT) {
-      output.announce({ text: 'No hice nada. Repite la orden con «chef».', kind: 'info' });
+      output.announce({ text: message, kind: 'info' });
       return;
     }
     failures = 0;
-    suggestOtherChannel(current.command);
+    suggestOtherChannel(command);
   }
 
-  function suggestOtherChannel(command: Command): void {
-    const hint = gestureFor(
-      command.type,
-      getCommandContext(),
-      profileService.getProfile().accessibility,
-    );
+  function suggestOtherChannel(command?: Command): void {
+    const hint =
+      command &&
+      gestureFor(command.type, getCommandContext(), profileService.getProfile().accessibility);
     const base = 'No te entiendo bien. Puedes usar un gesto o tocar la pantalla.';
-    if (!hint) {
+    if (!command || !hint) {
       output.announce({ text: base, kind: 'info' });
       return;
     }
@@ -101,6 +104,12 @@ export function createConfirmation() {
         short: `¿Dijiste «${text}»?`,
         kind: 'info',
       });
+    },
+
+    /** Frase que no es ninguna orden, en una pantalla sin preguntas libres (RF-19). */
+    notUnderstood(): void {
+      clearPending();
+      countFailure('No entendí. Di «chef, ayuda» para saber qué puedes decir.');
     },
 
     /** Respuesta hablada a la confirmación; true si la consumió. */

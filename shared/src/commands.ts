@@ -122,4 +122,6 @@ export interface CommandContext {
   stepHasTimer?: boolean;
   activeTimers: string[];
   alertActive: boolean;
+  /** Nombres de las sugerencias del Inicio, en orden, para que la intención resuelva "la de pollo". */
+  suggestions?: string[];
 }

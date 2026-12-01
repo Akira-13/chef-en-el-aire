@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { COMMAND_LABELS, type Command, type ScreenId } from '@chef/shared';
+import { assistantClient } from '../core/assistantClient';
 import { commandBus, useCommands } from '../core/commandBus';
 import { getCommandContext, useCommandContext } from '../core/commandContext';
 import { metrics } from '../core/metrics';
@@ -22,6 +23,7 @@ import { GESTURE_SCREENS, VOICE_SCREENS, voiceAllowed as isVoiceAllowed } from '
 import { HelpPanel } from './HelpPanel';
 import { TrialHost } from './trial/TrialHost';
 import { createConfirmation } from './voice/confirmation';
+import { createIntentResolver, INTERPRETING_TEXT } from './voice/intent';
 import { isEcho } from './voice/echo';
 import { resolveMicrophone } from './voice/permission';
 import { DEFAULT_SILENCE_MS, startVoice } from './voice/recognizer';
@@ -54,6 +56,14 @@ export function InputLayer() {
   const cameraUserOff = useChannelStore((s) => s.cameraUserOff);
   const online = useChannelStore((s) => s.online);
   const [confirmation] = useState(createConfirmation);
+  const [intents] = useState(() =>
+    createIntentResolver({
+      intent: assistantClient.intent,
+      online: () => navigator.onLine,
+      interpreting: () => output.announce({ text: INTERPRETING_TEXT, kind: 'info' }),
+      currentScreen: () => getCommandContext().screen,
+    }),
+  );
   const lockTimer = useRef<number | undefined>(undefined);
   const prefs = profile.accessibility;
 
@@ -156,7 +166,19 @@ export function InputLayer() {
         onCommand(command, extra, text) {
           window.clearTimeout(wakeTimer);
           setChannels({ wakeArmed: false });
-          confirmation.command(command, extra, text);
+          // Una orden nueva deja sin efecto la intención que se estaba esperando.
+          intents.cancel();
+          if (command.type !== 'ask') {
+            confirmation.command(command, extra, text);
+            return;
+          }
+          // Ninguna regla la reconoció: último recurso, la intención por LLM.
+          const prefs = profileService.getProfile().accessibility;
+          void intents.resolve(command.question, getCommandContext(), prefs).then((outcome) => {
+            if (outcome.kind === 'command') confirmation.command(outcome.command, extra, text);
+            else if (outcome.kind === 'ask') confirmation.command(command, extra, text);
+            else if (outcome.kind === 'notUnderstood') confirmation.notUnderstood();
+          });
         },
         onPhrase: (transcript) => confirmation.phrase(transcript),
         onWake() {
@@ -185,7 +207,7 @@ export function InputLayer() {
       window.clearTimeout(wakeTimer);
       setChannels({ voice: 'off', wakeArmed: false });
     };
-  }, [voiceRuns, silenceMs, confirmation]);
+  }, [voiceRuns, silenceMs, confirmation, intents]);
 
   // ---------- Gestos (RF-20 a RF-23) ----------
   const sensitivity = SENSITIVITY[prefs.gestureSensitivity] ?? SENSITIVITY.normal;

@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccessibilityPrefs, CommandContext } from '@chef/shared';
-import {
-  GESTURE_SCREENS,
-  gestureFor,
-  helpFor,
-  helpSpeech,
-  voiceCommandsFor,
-  VOICE_SCREENS,
-} from './help';
+import { GESTURE_SCREENS, gestureFor, helpFor, helpSpeech, VOICE_SCREENS } from './help';
 
 type Prefs = Parameters<typeof helpFor>[1];
 
@@ -180,10 +173,5 @@ describe('ayuda con los comandos para manejar toda la app (manos libres)', () =>
     expect(gestureFor('back', at('profile'), PREFS)).toBeUndefined();
     expect(gestureFor('back', at('home'), WITH_BACK)).toBeUndefined();
     expect(gestureFor('back', COOKING, WITH_BACK)).toBeUndefined();
-  });
-
-  it('voiceCommandsFor da los comandos de la pantalla sin "ayuda"', () => {
-    expect(voiceCommandsFor('home')).toContain('openRecipe');
-    expect(voiceCommandsFor('home')).not.toContain('help');
   });
 });
