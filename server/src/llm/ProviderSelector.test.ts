@@ -4,7 +4,12 @@ import type { LlmConfig } from '../config';
 import type { LLMProvider } from './LLMProvider';
 import { AssistantUnavailableError, ProviderSelector } from './ProviderSelector';
 
-const config: LlmConfig = { primary: 'remoto', fallback: 'ollama', timeoutMs: 50 };
+const config: LlmConfig = {
+  primary: 'remoto',
+  fallback: 'ollama',
+  timeoutMs: 50,
+  providerTimeoutMs: {},
+};
 
 function fake(
   id: LLMProviderId,
@@ -151,6 +156,38 @@ describe('ProviderSelector', () => {
     const startedAt = performance.now();
     const result = await s.run(task, { timeoutMs: 30 });
     expect(result.provider).toBe('ollama');
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+  });
+
+  it('un proveedor con límite propio espera más que el general (RF-10)', async () => {
+    const slowAnswer = fake(
+      'ollama',
+      () => new Promise((resolve) => setTimeout(() => resolve('local'), 120)),
+    );
+    const { selector: s } = selector(
+      { remoto: fails('remoto'), ollama: slowAnswer },
+      { ...config, providerTimeoutMs: { ollama: 1000 } },
+    );
+    const result = await s.run(task);
+    expect(result).toMatchObject({ value: 'local', provider: 'ollama' });
+  });
+
+  it('sin límite propio, el proveedor usa el general (RF-10)', async () => {
+    const slowAnswer = fake(
+      'ollama',
+      () => new Promise((resolve) => setTimeout(() => resolve('local'), 120)),
+    );
+    const { selector: s } = selector({ remoto: fails('remoto'), ollama: slowAnswer });
+    await expect(s.run(task)).rejects.toBeInstanceOf(AssistantUnavailableError);
+  });
+
+  it('el límite de la ruta manda sobre el propio del proveedor (RNF-01)', async () => {
+    const { selector: s } = selector(
+      { remoto: hangs('remoto'), ollama: hangs('ollama') },
+      { ...config, providerTimeoutMs: { remoto: 5000, ollama: 5000 } },
+    );
+    const startedAt = performance.now();
+    await expect(s.run(task, { timeoutMs: 30 })).rejects.toBeInstanceOf(AssistantUnavailableError);
     expect(performance.now() - startedAt).toBeLessThan(1000);
   });
 });

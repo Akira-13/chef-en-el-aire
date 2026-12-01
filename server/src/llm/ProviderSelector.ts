@@ -27,7 +27,7 @@ export type ProviderTask<T> = (provider: LLMProvider, signal: AbortSignal) => Pr
 type Providers = Partial<Record<LLMProviderId, LLMProvider>>;
 
 export interface RunOptions {
-  /** Tiempo límite de cada intento; si falta, el de la configuración. */
+  /** Tiempo límite de cada intento; si falta, el del proveedor o el general de la configuración. */
   timeoutMs?: number;
 }
 
@@ -50,7 +50,11 @@ export class ProviderSelector {
       }
       const startedAt = performance.now();
       try {
-        const value = await this.attempt(provider, task, options.timeoutMs ?? this.llm.timeoutMs);
+        const value = await this.attempt(
+          provider,
+          task,
+          options.timeoutMs ?? this.llm.providerTimeoutMs[id] ?? this.llm.timeoutMs,
+        );
         const latencyMs = Math.round(performance.now() - startedAt);
         this.log(`[llm] respondió ${id} en ${latencyMs} ms`);
         return { value, provider: id, latencyMs };
