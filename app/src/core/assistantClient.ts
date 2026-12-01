@@ -11,6 +11,8 @@ import {
   type AssistantUnavailable,
   type ExplainRequest,
   type ExplainResponse,
+  type IntentRequest,
+  type IntentResponse,
 } from '@chef/shared';
 
 const unavailable: AssistantUnavailable = {
@@ -18,26 +20,48 @@ const unavailable: AssistantUnavailable = {
   message: ASSISTANT_UNAVAILABLE_MESSAGE,
 };
 
-async function post<TResponse extends { status: string }>(
+// Una intención lenta ya no sirve: pasado este tiempo la interfaz sigue con las reglas locales (RNF-01).
+const INTENT_TIMEOUT_MS = 4000;
+
+async function post<TResponse extends { status: string }, TFallback>(
   url: string,
   body: unknown,
-): Promise<TResponse | AssistantUnavailable> {
+  fallback: TFallback,
+  timeoutMs?: number,
+): Promise<TResponse | TFallback> {
+  const controller = new AbortController();
+  const timer =
+    timeoutMs === undefined ? undefined : setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
     const data: unknown = await res.json().catch(() => null);
     if (data && typeof data === 'object' && 'status' in data) return data as TResponse;
-    return unavailable;
+    return fallback;
   } catch {
-    return unavailable;
+    return fallback;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 export const assistantClient = {
-  adapt: (request: AdaptRequest) => post<AdaptResponse>(ASSISTANT_ROUTES.adapt, request),
-  ask: (request: AskRequest) => post<AskResponse>(ASSISTANT_ROUTES.ask, request),
-  explain: (request: ExplainRequest) => post<ExplainResponse>(ASSISTANT_ROUTES.explain, request),
+  adapt: (request: AdaptRequest) =>
+    post<AdaptResponse, AssistantUnavailable>(ASSISTANT_ROUTES.adapt, request, unavailable),
+  ask: (request: AskRequest) =>
+    post<AskResponse, AssistantUnavailable>(ASSISTANT_ROUTES.ask, request, unavailable),
+  explain: (request: ExplainRequest) =>
+    post<ExplainResponse, AssistantUnavailable>(ASSISTANT_ROUTES.explain, request, unavailable),
+  // Traduce una frase libre a un comando; nunca lanza error ni espera más de 4 s.
+  intent: (request: IntentRequest) =>
+    post<IntentResponse, IntentResponse>(
+      ASSISTANT_ROUTES.intent,
+      request,
+      { status: 'unavailable' },
+      INTENT_TIMEOUT_MS,
+    ),
 };
