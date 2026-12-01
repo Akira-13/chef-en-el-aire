@@ -3,9 +3,11 @@
 // validador local encontró un alérgeno, solo se continúa con una confirmación explícita:
 // el botón dedicado o la voz, nunca un gesto genérico (RF-07, CA-06.2). Si el asistente no
 // está disponible se informa, la receta original sigue intacta y se ofrecen los sustitutos del
-// recetario, que se calculan en el dispositivo y se validan igual (RF-10).
+// recetario, que se calculan en el dispositivo y se validan igual (RF-10). Todo se maneja sin
+// tocar la pantalla (RF-24): "adapta la receta" inicia, "cancelar" usa la original y el foco
+// queda en la opción segura para que la navegación por foco la elija con un gesto.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ALLERGEN_LABELS,
   applySafeSubstitutions,
@@ -70,6 +72,9 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
   const [state, setState] = useState<PanelState>({ phase: 'idle' });
   // La adaptación que la persona ya eligió usar: es la que puede publicar en la Comunidad.
   const [applied, setApplied] = useState<Proposal | null>(null);
+  // Evita dos pedidos si "adapta la receta" llega dos veces antes de que se pinte "Pensando…".
+  const requesting = useRef(false);
+  const actions = useRef<HTMLDivElement>(null);
 
   const blocked =
     state.phase === 'result' && state.response.status === 'blocked' ? state.response : null;
@@ -85,16 +90,22 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
     state.phase === 'unavailable' ? applySafeSubstitutions(recipe, constraints) : null;
 
   async function adapt() {
+    if (requesting.current) return;
+    requesting.current = true;
     // "Pensando…" se pinta antes de esperar la respuesta (RNF-03).
     setState({ phase: 'loading' });
     output.announce({ text: 'Pensando…', kind: 'info' });
-    const response = await assistantClient.adapt({
-      recipeId: recipe.id,
-      constraints,
-      pantry: profile.pantry,
-      skillLevel: profile.skillLevel,
-      ...(servings && { servings }),
-    });
+    const response = await assistantClient
+      .adapt({
+        recipeId: recipe.id,
+        constraints,
+        pantry: profile.pantry,
+        skillLevel: profile.skillLevel,
+        ...(servings && { servings }),
+      })
+      .finally(() => {
+        requesting.current = false;
+      });
     if (response.status === 'unavailable') {
       output.announce({ text: response.message, kind: 'info' });
       setState({ phase: 'unavailable', message: response.message });
@@ -118,13 +129,13 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
     if (response.status === 'blocked') {
       const found = response.findings.map(describeFinding).join('. ');
       output.announce({
-        text: `Atención: la receta adaptada todavía contiene un alérgeno. ${found}. Di «confirmo» o pulsa el botón si quieres usarla igual.`,
+        text: `Atención: la receta adaptada todavía contiene un alérgeno. ${found}. Di «confirmo» si quieres usarla igual o «usar original» para descartarla.`,
         short: 'Atención: la receta adaptada contiene un alérgeno.',
         kind: 'alert',
       });
     } else {
       output.announce({
-        text: `Propuse ${response.changes.length} cambios a la receta.`,
+        text: `Propuse ${response.changes.length} cambios a la receta. Di «usar adaptada» o «usar original».`,
         kind: 'info',
       });
     }
@@ -146,14 +157,22 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
   }
 
   // Con una advertencia pendiente, solo la voz confirma (CA-06.2): un gesto genérico como el
-  // pulgar arriba, el toque o el teclado se ignoran aunque sean el mismo comando.
+  // pulgar arriba, el toque o el teclado se ignoran aunque sean el mismo comando. "Usar
+  // adaptada" sin advertencia no se atiende aquí: la elige la navegación por foco con `confirm`.
   useCommands((event) => {
-    if (blocked && event.command.type === 'confirm' && event.channel === 'voice') {
-      applyAdapted(blocked);
-    }
+    const { command, channel } = event;
+    if (command.type === 'adapt') void adapt();
+    else if (command.type === 'cancel' && state.phase === 'result') applyOriginal();
+    else if (blocked && command.type === 'confirm' && channel === 'voice') applyAdapted(blocked);
   });
 
   const result = state.phase === 'result' ? state.response : null;
+
+  // El foco empieza en la opción segura: con advertencia, descartar; sin ella, usar la adaptada.
+  useEffect(() => {
+    if (result)
+      actions.current?.querySelector<HTMLButtonElement>('button:not([data-nav-confirm])')?.focus();
+  }, [result]);
 
   return (
     <section aria-label="Adaptar con IA" className={styles.panel}>
@@ -214,9 +233,9 @@ export function AdaptationPanel({ recipe, servings }: { recipe: Recipe; servings
             </div>
           )}
 
-          <div className={styles.actions}>
+          <div className={styles.actions} ref={actions}>
             {blocked ? (
-              <Button block onClick={() => applyAdapted(blocked)}>
+              <Button block data-nav-confirm="voice-only" onClick={() => applyAdapted(blocked)}>
                 Confirmo, usar igual
               </Button>
             ) : (
