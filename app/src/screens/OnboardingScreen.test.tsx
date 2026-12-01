@@ -77,6 +77,21 @@ describe('OnboardingScreen (HU-36)', () => {
     expect(container.textContent).not.toContain('Temporizador');
   });
 
+  it('la interfaz usa íconos y no emojis, con estado de sensores en texto (RF-26)', async () => {
+    const emoji = /\p{Extended_Pictographic}|✓/u;
+    for (let i = 0; i < 4; i++) {
+      expect(container.textContent).not.toMatch(emoji);
+      expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      if (i < 3) await press('Continuar');
+    }
+  });
+
+  it('el paso del gesto muestra un ícono por gesto (CA-36.1)', async () => {
+    await press('Continuar');
+    await press('Continuar');
+    expect(container.querySelectorAll('li svg')).toHaveLength(4);
+  });
+
   it('se puede completar solo con toques: ningún canal es obligatorio (RF-24)', async () => {
     await press('Continuar');
     await press('Continuar');
