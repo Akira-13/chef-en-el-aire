@@ -12,7 +12,8 @@ import { answerHomeQuestion, searchRecipes, suggestRecipes } from '../personaliz
 import { useInstallPrompt } from '../pwa/install';
 import { Button, IconButton, Screen } from '../ui';
 import { DIFFICULTY_LABELS, recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import styles from './home.module.css';
+import shared from './shared.module.css';
 
 // Opciones de "¿cuánto tiempo tienes?", en minutos.
 const TIME_OPTIONS = [20, 40, 60];
@@ -22,12 +23,12 @@ function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
     <li>
       <Link to={`/receta/${recipe.id}`} className={styles.recipeCard}>
-        <span className={styles.recipeArt} aria-hidden="true">
+        <span className={shared.recipeArt} aria-hidden="true">
           {recipeArt(recipe.id)}
         </span>
         <span>
           <span className={styles.recipeName}>{recipe.name}</span>
-          <span className={styles.muted}>
+          <span className={shared.muted}>
             {recipe.totalMinutes} min · {DIFFICULTY_LABELS[recipe.difficulty]}
           </span>
         </span>
@@ -83,7 +84,7 @@ export function HomeScreen() {
       title="Inicio"
       header={
         <>
-          <span className={styles.brand}>Chef en el Aire</span>
+          <span className={shared.brand}>Chef en el Aire</span>
           <div className={styles.headerActions}>
             <Link to="/comunidad" className={styles.communityLink}>
               Comunidad
@@ -118,16 +119,16 @@ export function HomeScreen() {
 
       {inProgress && !searching && (
         <>
-          <h2 className={styles.sectionTitle}>Sigue cocinando</h2>
+          <h2 className={shared.sectionTitle}>Sigue cocinando</h2>
           <ul className={styles.list}>
             <li>
               <Link to={`/cocinar/${inProgress.id}`} className={styles.recipeCard}>
-                <span className={styles.recipeArt} aria-hidden="true">
+                <span className={shared.recipeArt} aria-hidden="true">
                   {recipeArt(inProgress.id)}
                 </span>
                 <span>
                   <span className={styles.recipeName}>{inProgress.name}</span>
-                  <span className={styles.muted}>Retomar donde te quedaste</span>
+                  <span className={shared.muted}>Retomar donde te quedaste</span>
                 </span>
               </Link>
             </li>
@@ -135,7 +136,7 @@ export function HomeScreen() {
         </>
       )}
 
-      <h2 className={styles.sectionTitle}>{searching ? 'Resultados' : 'Para ti hoy'}</h2>
+      <h2 className={shared.sectionTitle}>{searching ? 'Resultados' : 'Para ti hoy'}</h2>
       {!searching && (
         <div className={styles.timeChips} role="group" aria-label="¿Cuánto tiempo tienes?">
           {TIME_OPTIONS.map((minutes) => (

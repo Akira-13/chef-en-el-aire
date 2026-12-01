@@ -33,7 +33,8 @@ import { ChannelStatus } from '../input';
 import { useVoiceSubstitution } from '../personalization/useVoiceSubstitution';
 import { Button, Card, Chip, IconButton, Screen } from '../ui';
 import { formatDuration, recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import styles from './cookingScreen.module.css';
+import shared from './shared.module.css';
 
 function StepTimerControl({ step }: { step: Step }) {
   useTimers((state) => state.running);
@@ -282,9 +283,9 @@ export function CookingScreen() {
           </span>
           <span className={styles.stepCount}>
             Paso {step.number} de {nav.total}
-            {cheer && <span className={styles.cheer}>{cheer} 🎉</span>}
+            {cheer && <span className={shared.cheer}>{cheer} 🎉</span>}
           </span>
-          <span className={styles.recipeArt} aria-hidden="true">
+          <span className={shared.recipeArt} aria-hidden="true">
             {recipeArt(recipe.id)}
           </span>
         </div>

@@ -8,7 +8,7 @@ import { OutputLayer } from './output/OutputLayer';
 import { HomeScreen } from './screens/HomeScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
 import { isOnboarded } from './screens/onboardingState';
-import styles from './screens/screens.module.css';
+import styles from './screens/shared.module.css';
 import { useThemeFromProfile } from './theme/useThemeFromProfile';
 import { OfflineBanner } from './ui/OfflineBanner';
 

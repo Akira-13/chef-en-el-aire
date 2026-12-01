@@ -17,7 +17,8 @@ import { SubstitutionHints } from '../personalization/SubstitutionHints';
 import { useVoiceSubstitution } from '../personalization/useVoiceSubstitution';
 import { Button, Chip, IconButton, Screen } from '../ui';
 import { DIFFICULTY_LABELS, recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import styles from './recipe.module.css';
+import shared from './shared.module.css';
 
 const STATUS_LABELS: Record<IngredientStatus, string> = {
   have: 'tengo',
@@ -155,12 +156,12 @@ export function RecipeScreen() {
         )
       }
     >
-      <div className={styles.hero}>
-        <span className={styles.heroArt} aria-hidden="true">
+      <div className={shared.hero}>
+        <span className={shared.heroArt} aria-hidden="true">
           {recipeArt(recipe.id)}
         </span>
-        <h1 className={styles.title}>{recipe.name}</h1>
-        <p className={styles.muted}>
+        <h1 className={shared.title}>{recipe.name}</h1>
+        <p className={shared.muted}>
           {recipe.totalMinutes} min · {DIFFICULTY_LABELS[recipe.difficulty]}
         </p>
         <ServingsStepper servings={recipe.servings} onChange={changeServings} />
@@ -187,7 +188,7 @@ export function RecipeScreen() {
 
       <AdaptationPanel recipe={recipe} servings={recipe.servings} />
 
-      <h2 className={styles.sectionTitle}>Ingredientes</h2>
+      <h2 className={shared.sectionTitle}>Ingredientes</h2>
       <ul className={styles.ingredientList}>
         {recipe.ingredients.map((ingredient) => {
           const state = statusById[ingredient.id] ?? 'missing';

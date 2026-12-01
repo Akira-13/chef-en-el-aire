@@ -12,7 +12,8 @@ import { useRecipe } from '../core/recipes';
 import { output, profileService, useProfile } from '../core/services';
 import { Button, IconButton, Screen } from '../ui';
 import { recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import styles from './celebration.module.css';
+import shared from './shared.module.css';
 
 // Valoración que se guarda en el historial al calificar con el pulgar.
 const RATING_BY_THUMB = { up: 5, down: 2 } as const;
@@ -102,12 +103,12 @@ export function CelebrationScreen() {
     >
       <Confetti pieces={plan.confetti} durationMs={plan.durationMs} />
       <div className={styles.celebrationBody}>
-        <div className={styles.hero}>
-          <span className={styles.heroArt} aria-hidden="true">
+        <div className={shared.hero}>
+          <span className={shared.heroArt} aria-hidden="true">
             🎉
           </span>
           {recipe && (
-            <span className={styles.heroArt} aria-hidden="true">
+            <span className={shared.heroArt} aria-hidden="true">
               {recipeArt(recipe.id)}
             </span>
           )}

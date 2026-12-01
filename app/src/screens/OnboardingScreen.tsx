@@ -12,7 +12,8 @@ import { setChannels, useChannelStore } from '../input/channelStore';
 import { isVoiceSupported, requestMicrophone } from '../input/voice/recognizer';
 import { Button, Screen } from '../ui';
 import { markOnboarded } from './onboardingState';
-import styles from './screens.module.css';
+import styles from './onboarding.module.css';
+import shared from './shared.module.css';
 
 interface OnboardingStep {
   art: string;
@@ -89,7 +90,7 @@ function SensorPermissions() {
       <h2 id="perm-title" className={styles.permTitle}>
         Permisos necesarios
       </h2>
-      <p className={styles.muted}>
+      <p className={shared.muted}>
         Solo se usan mientras cocinas. El video de la cámara nunca sale de tu teléfono.
       </p>
       <div className={styles.permRow}>
@@ -133,7 +134,7 @@ function SensorPermissions() {
           </Button>
         )}
       </div>
-      <p className={styles.muted}>También puedes tocar la pantalla en cualquier momento.</p>
+      <p className={shared.muted}>También puedes tocar la pantalla en cualquier momento.</p>
     </section>
   );
 }
@@ -152,7 +153,7 @@ function GestureLegend() {
               {g.art}
             </span>
             <strong>{g.name}</strong>
-            <span className={styles.muted}>{g.how}</span>
+            <span className={shared.muted}>{g.how}</span>
           </li>
         ))}
       </ul>
@@ -203,7 +204,7 @@ export function OnboardingScreen() {
       fixed
       header={
         <>
-          <span className={styles.brand}>Chef en el Aire</span>
+          <span className={shared.brand}>Chef en el Aire</span>
           {!isLast && (
             <Button variant="ghost" onClick={finish}>
               Saltar
@@ -230,18 +231,18 @@ export function OnboardingScreen() {
           </div>
         ) : (
           <>
-            <span className={styles.heroArt} aria-hidden="true">
+            <span className={shared.heroArt} aria-hidden="true">
               {step.art}
             </span>
-            <h1 className={styles.title}>{step.title}</h1>
+            <h1 className={shared.title}>{step.title}</h1>
           </>
         )}
         <p className={styles.onboardingText}>{step.text}</p>
-        {practiced && <p className={styles.cheer}>¡Muy bien! 🎉</p>}
+        {practiced && <p className={shared.cheer}>¡Muy bien! 🎉</p>}
         {step.extra === 'permissions' && <SensorPermissions />}
         {step.extra === 'gestures' && <GestureLegend />}
       </div>
-      <p className={styles.muted} aria-hidden="true">
+      <p className={shared.muted} aria-hidden="true">
         {index + 1} de {STEPS.length}
       </p>
     </Screen>
