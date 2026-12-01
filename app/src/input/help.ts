@@ -9,6 +9,7 @@ import {
   type GestureId,
   type ScreenId,
 } from '@chef/shared';
+import type { IconName } from '../ui/icons';
 
 type HelpPrefs = Pick<
   AccessibilityPrefs,
@@ -16,7 +17,8 @@ type HelpPrefs = Pick<
 >;
 
 export interface GestureHint {
-  icon: string;
+  /** Ícono del gesto (se dibuja con `<Icon>`). */
+  icon: IconName;
   /** Cómo se hace, por ejemplo "palma abierta sostenida". */
   how: string;
   /** Qué hace, con el nombre del comando. */
@@ -93,7 +95,7 @@ function voiceCommands(ctx: CommandContext, prefs: HelpPrefs): CommandType[] {
 
 function gesture(
   id: GestureId,
-  icon: string,
+  icon: IconName,
   how: string,
   command: CommandType,
   does = COMMAND_LABELS[command],
@@ -105,21 +107,21 @@ function screenGestures(ctx: CommandContext) {
   switch (ctx.screen) {
     case 'celebration':
       return [
-        gesture('pulgar_arriba_confirmar', '👍', 'pulgar arriba', 'rate', 'me gustó'),
-        gesture('pulgar_arriba_confirmar', '👎', 'pulgar abajo', 'rate', 'no me gustó'),
+        gesture('pulgar_arriba_confirmar', 'thumbs-up', 'pulgar arriba', 'rate', 'me gustó'),
+        gesture('pulgar_arriba_confirmar', 'thumbs-down', 'pulgar abajo', 'rate', 'no me gustó'),
       ];
     case 'community':
       return [
         gesture(
           'deslizar_siguiente',
-          '👈',
+          'arrow-left',
           'desliza la mano hacia tu izquierda',
           'next',
           'siguiente publicación',
         ),
         gesture(
           'deslizar_anterior',
-          '👉',
+          'arrow-right',
           'desliza la mano hacia tu derecha',
           'previous',
           'publicación anterior',
@@ -127,7 +129,7 @@ function screenGestures(ctx: CommandContext) {
         // El gesto emite `confirm` y la pantalla de la Comunidad lo trata como aplauso.
         gesture(
           'pulgar_arriba_confirmar',
-          '👍',
+          'thumbs-up',
           'pulgar arriba',
           'confirm',
           COMMAND_LABELS.applaud,
@@ -135,12 +137,12 @@ function screenGestures(ctx: CommandContext) {
       ];
     default:
       return [
-        gesture('deslizar_siguiente', '👈', 'desliza la mano hacia tu izquierda', 'next'),
-        gesture('deslizar_anterior', '👉', 'desliza la mano hacia tu derecha', 'previous'),
-        gesture('palma_abierta_pausar', '✋', 'palma abierta sostenida', 'pause'),
+        gesture('deslizar_siguiente', 'arrow-left', 'desliza la mano hacia tu izquierda', 'next'),
+        gesture('deslizar_anterior', 'arrow-right', 'desliza la mano hacia tu derecha', 'previous'),
+        gesture('palma_abierta_pausar', 'hand', 'palma abierta sostenida', 'pause'),
         ctx.alertActive
-          ? gesture('pulgar_arriba_confirmar', '👍', 'pulgar arriba', 'dismissAlert')
-          : gesture('pulgar_arriba_confirmar', '👍', 'pulgar arriba', 'confirm'),
+          ? gesture('pulgar_arriba_confirmar', 'thumbs-up', 'pulgar arriba', 'dismissAlert')
+          : gesture('pulgar_arriba_confirmar', 'thumbs-up', 'pulgar arriba', 'confirm'),
       ];
   }
 }
@@ -161,7 +163,7 @@ export function helpFor(ctx: CommandContext, prefs: HelpPrefs): HelpContent {
     gestures,
     gestureNote:
       gestures.length > 0 && prefs.requiresActivationGesture
-        ? 'Primero levanta el índice ☝️ para activar los gestos.'
+        ? 'Primero levanta el índice para activar los gestos.'
         : undefined,
     touch: prefs.activeInputs.includes('tactil'),
   };
@@ -175,7 +177,7 @@ export function helpSpeech({ voice, gestures, gestureNote, touch }: HelpContent)
   const parts: string[] = [];
   if (voice.length > 0) parts.push(`Puedes decir «chef» y luego: ${voice.join(', ')}.`);
   if (gestures.length > 0) {
-    if (gestureNote) parts.push(gestureNote.replace(' ☝️', ''));
+    if (gestureNote) parts.push(gestureNote);
     parts.push(`Gestos: ${gestures.map((g) => `${g.how} para ${g.does}`).join('; ')}.`);
   }
   if (touch || parts.length === 0) parts.push('También puedes tocar los botones de la pantalla.');
