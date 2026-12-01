@@ -11,13 +11,24 @@ import type {
   Verbosity,
 } from '@chef/shared';
 import { profileService, useProfile } from '../core/services';
+import { Icon, SectionCard, type IconName } from '../ui';
 import { INPUT_CHANNELS, toggleInput } from './accessibility';
 import styles from './profile.module.css';
+import { INPUT_LABELS, accessibilitySummary } from './summaries';
 
-export const INPUT_LABELS: Record<InputChannel, string> = {
-  voz: '🎙️ Voz',
-  gestos: '✋ Gestos',
-  tactil: '👆 Táctil',
+export { INPUT_LABELS };
+
+/** Ícono de cada canal de entrada (decorativo: el texto da el nombre). */
+/** Estado de una sección plegable, que lleva la pantalla (ancla de la URL). */
+export interface SectionState {
+  open: boolean;
+  onToggle: () => void;
+}
+
+export const INPUT_ICONS: Record<InputChannel, IconName> = {
+  voz: 'mic',
+  gestos: 'hand',
+  tactil: 'smartphone',
 };
 
 export const FONT_LABELS: Record<FontSize, string> = {
@@ -72,6 +83,7 @@ export function Choice<T extends string>({
               disabled={disabled?.(option)}
               onChange={() => onChange(option)}
             />
+            {value === option && <Icon name="check" size={18} />}
             {options[option]}
           </label>
         ))}
@@ -80,25 +92,32 @@ export function Choice<T extends string>({
   );
 }
 
+/**
+ * Casilla nativa. Como `pill` se ve como opción con check; como `box`, como casilla con borde
+ * visible y su texto al lado.
+ */
 export function Toggle({
   checked,
   onChange,
   disabled,
+  variant = 'pill',
   children,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  variant?: 'pill' | 'box';
   children: ReactNode;
 }) {
   return (
-    <label className={styles.option}>
+    <label className={variant === 'pill' ? styles.option : styles.checkRow}>
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
+      {variant === 'pill' && checked && <Icon name="check" size={18} />}
       {children}
     </label>
   );
@@ -123,8 +142,8 @@ export function Range({
 }) {
   return (
     <label className={styles.range}>
-      <span>
-        <strong>{label}:</strong> {format(value)}
+      <span className={styles.rangeLabel}>
+        {label}: {format(value)}
       </span>
       <input
         type="range"
@@ -141,17 +160,21 @@ export function Range({
 
 export const seconds = (ms: number) => `${(ms / 1000).toLocaleString('es-PE')} s`;
 
-export function AccessibilitySettings() {
-  const a = useProfile().accessibility;
+export function AccessibilitySettings({ open, onToggle }: SectionState) {
+  const profile = useProfile();
+  const a = profile.accessibility;
   const set = (patch: Partial<AccessibilityPrefs>) => void updateAccessibility(patch);
   const onlyOne = a.activeInputs.length === 1;
 
   return (
-    <section className={styles.section} aria-labelledby="perfil-accesibilidad">
-      <h2 id="perfil-accesibilidad" className={styles.sectionTitle}>
-        Accesibilidad
-      </h2>
-
+    <SectionCard
+      id="accesibilidad"
+      icon="accessibility"
+      title="Accesibilidad"
+      summary={accessibilitySummary(profile)}
+      open={open}
+      onToggle={onToggle}
+    >
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>Canales que uso para controlar la app</legend>
         <div className={styles.options}>
@@ -190,10 +213,10 @@ export function AccessibilitySettings() {
         <legend className={styles.legend}>Lectura y subtítulos</legend>
         <div className={styles.options}>
           <Toggle checked={a.ttsEnabled} onChange={(ttsEnabled) => set({ ttsEnabled })}>
-            🔊 Leer en voz alta
+            Leer en voz alta
           </Toggle>
           <Toggle checked={a.subtitles ?? true} onChange={(subtitles) => set({ subtitles })}>
-            💬 Subtítulos
+            Subtítulos
           </Toggle>
         </div>
       </fieldset>
@@ -235,8 +258,12 @@ export function AccessibilitySettings() {
       />
 
       <div className={styles.options}>
-        <Toggle checked={a.highContrast} onChange={(highContrast) => set({ highContrast })}>
-          🌓 Alto contraste
+        <Toggle
+          variant="box"
+          checked={a.highContrast}
+          onChange={(highContrast) => set({ highContrast })}
+        >
+          Alto contraste
         </Toggle>
       </div>
 
@@ -260,12 +287,13 @@ export function AccessibilitySettings() {
 
       <div className={styles.options}>
         <Toggle
+          variant="box"
           checked={a.requiresActivationGesture ?? false}
           onChange={(requiresActivationGesture) => set({ requiresActivationGesture })}
         >
-          🖐️ Pedir un gesto de activación antes de cada gesto
+          Pedir un gesto de activación antes de cada gesto
         </Toggle>
       </div>
-    </section>
+    </SectionCard>
   );
 }

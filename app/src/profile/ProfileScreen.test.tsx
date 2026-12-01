@@ -34,9 +34,9 @@ async function click(element: Element | undefined) {
   });
 }
 
-async function render(node: React.ReactNode) {
+async function render(node: React.ReactNode, path = '/') {
   await act(async () => {
-    root.render(<MemoryRouter>{node}</MemoryRouter>);
+    root.render(<MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>);
   });
 }
 
@@ -63,6 +63,45 @@ describe('ProfileScreen', () => {
     await click(rosa);
     expect(profileService.getProfile().name).toBe('Rosa');
     expect(button('Rosa')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('las secciones empiezan cerradas y se pliegan y despliegan (RNF-08)', async () => {
+    await render(<ProfileScreen />);
+    const toggle = container.querySelector<HTMLButtonElement>('#despensa button')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelectorAll('[aria-expanded="true"]')).toHaveLength(0);
+    await click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    await click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('el ancla #despensa abre Mi despensa y lleva el foco a su botón (RF-25)', async () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    await render(<ProfileScreen />, '/perfil#despensa');
+    const toggle = container.querySelector<HTMLButtonElement>('#despensa button')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(toggle);
+    expect(container.querySelectorAll('[aria-expanded="true"]')).toHaveLength(1);
+  });
+
+  it('cerradas, las secciones resumen su estado (RF-28)', async () => {
+    await render(<ProfileScreen />);
+    const summary = (id: string) => container.querySelector(`#${id} button`)!.textContent;
+    expect(summary('despensa')).toContain('ingredientes');
+    expect(summary('accesibilidad')).toMatch(/Voz|Gestos|Táctil/);
+    expect(summary('asistente')).toContain('Novato · Animado y paciente');
+    expect(summary('comunidad')).toContain('Alias sin definir');
+    expect(summary('datos')).toContain('Se guardan solo en este teléfono');
+  });
+
+  it('las estrellas del historial tienen etiqueta «N de 5» (RNF-08)', async () => {
+    await profileService.update((p) => ({
+      ...p,
+      history: [{ recipeId: 'REC-001', date: '2026-10-11', rating: 4, substitutions: [] }],
+    }));
+    await render(<ProfileScreen />);
+    expect(container.querySelector('[role="img"][aria-label="4 de 5"]')).not.toBeNull();
   });
 
   it('el alto contraste se guarda al instante (CA-22.1)', async () => {
@@ -130,9 +169,7 @@ describe('ProfileScreen', () => {
   });
 
   async function typeAlias(text: string) {
-    const input = container.querySelector<HTMLInputElement>(
-      '[aria-labelledby="perfil-comunidad"] input',
-    )!;
+    const input = container.querySelector<HTMLInputElement>('#comunidad input')!;
     await act(async () => {
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       setValue.call(input, text);
@@ -174,9 +211,7 @@ describe('ProfileScreen', () => {
     for (const key of Object.values(COMMUNITY_STORAGE_KEYS)) {
       expect(localStorage.getItem(key)).toBeNull();
     }
-    const input = container.querySelector<HTMLInputElement>(
-      '[aria-labelledby="perfil-comunidad"] input',
-    )!;
+    const input = container.querySelector<HTMLInputElement>('#comunidad input')!;
     expect(input.value).toBe('');
   });
 
