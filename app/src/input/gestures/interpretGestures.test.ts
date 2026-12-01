@@ -19,6 +19,7 @@ const ALL: Prefs = {
     'deslizar_siguiente',
     'deslizar_anterior',
     'pulgar_arriba_confirmar',
+    'victoria_volver',
   ],
   gestureHoldMs: 300,
 };
@@ -114,6 +115,25 @@ describe('interpretación de gestos (CA-15.1, CA-15.2)', () => {
       { type: 'rate', value: 'down' },
     ]);
     expect(run(hold('Thumb_Down', 8))).toEqual([]);
+  });
+
+  it('la ✌️ sostenida vuelve atrás en cualquier pantalla', () => {
+    expect(run(hold('Victory', 8))).toEqual([{ type: 'back' }]);
+    const home: CommandContext = { screen: 'home', activeTimers: [], alertActive: false };
+    expect(run(hold('Victory', 8), { ctx: home })).toEqual([{ type: 'back' }]);
+    expect(run(hold('Victory', 3))).toEqual([]);
+  });
+
+  it('la ✌️ no vuelve si el perfil no tiene habilitado victoria_volver', () => {
+    const prefs = {
+      ...ALL,
+      enabledGestures: ALL.enabledGestures.filter((g) => g !== 'victoria_volver'),
+    };
+    expect(run(hold('Victory', 8), { prefs })).toEqual([]);
+  });
+
+  it('mover la mano con la ✌️ no desliza', () => {
+    expect(run(move(0.3, 0.7, 4, 'Victory'))).toEqual([]);
   });
 
   it('ignora los gestos que el perfil no tiene habilitados', () => {
