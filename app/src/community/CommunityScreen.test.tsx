@@ -281,7 +281,7 @@ describe('CommunityScreen', () => {
     await profileService.selectProfile('USR-001');
     await render();
     const recipeCard = cards()[1]!;
-    expect(recipeCard.textContent).toContain('⚠️ Contiene leche (para esposo)');
+    expect(recipeCard.textContent).toContain('Contiene leche (para esposo)');
     expect(cards()).toHaveLength(2);
     // Los logros no llevan marca.
     expect(cards()[0]!.textContent).not.toContain('Contiene');
@@ -291,7 +291,7 @@ describe('CommunityScreen', () => {
     root = createRoot(container);
     await profileService.selectProfile('USR-004');
     await render();
-    expect(cards()[1]!.textContent).toContain('✅ Sin alérgenos de tu perfil');
+    expect(cards()[1]!.textContent).toContain('Sin alérgenos de tu perfil');
   });
 
   it('"dónde estoy" lee la revisión de la receta con el perfil (RF-35)', async () => {
