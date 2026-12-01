@@ -79,8 +79,8 @@
 }
 
 .alertIcon {
-  font-size: 5rem;
-  line-height: 1;
+  flex: none;
+  stroke-width: 1.25;
 }
 
 .alertTitle {
@@ -88,15 +88,35 @@
   line-height: 1.2;
 }
 
+.alertText {
+  font-size: var(--text-lg);
+}
+
+.alertMore {
+  font-size: var(--text-md);
+}
+
+/* Botón blanco con texto naranja; sin borde naranja que se pierda sobre el fondo. */
+.alertButton {
+  min-height: 56px;
+  margin-top: 8px;
+  border-color: var(--color-surface);
+}
+
 .alertHint {
   font-size: var(--text-md);
+}
+
+.alertBanner .alertHint {
+  font-size: var(--text-sm);
 }
 
 /* En horizontal la altura es poca: el icono de la alerta se reduce para que el aviso quepa.
    El aviso a pantalla completa se desplaza en vez de cortarse (RNF-08). */
 @media (orientation: landscape) and (max-height: 500px) {
   .alertIcon {
-    font-size: 3rem;
+    width: 48px;
+    height: 48px;
   }
 
   .alertFull {
