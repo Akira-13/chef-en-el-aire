@@ -4,16 +4,16 @@
 
 Continúa el [reporte de la parte 3](../parte_3/reporte-implementacion.md). Presenta lo que se agregó después: la **Comunidad asíncrona** (RF-33 a RF-37, RNF-09), el **perfil ampliado** con la emoción inferida (RF-41, RF-42) y los cambios de las demás partes. Sigue el mismo formato: por cada historia ([07](../../07-historias-usuario.md)) se indican los criterios cubiertos, los enlaces al código y a sus pruebas, y las capturas. Los requerimientos están en [05](../../05-requerimientos.md) y su estado en la [matriz de trazabilidad](../../10-matriz-trazabilidad.md).
 
-> **Corte:** 22/11/2026, rama `main` en el commit `93cc61b`.
+> **Corte:** 01/12/2026, rama `main` en el commit `116cce7`.
 
 ## 1. Resumen
 
 | Indicador | Parte 3 | Parte 4 |
 |---|---|---|
-| Pruebas Vitest | 49 archivos, unos 417 casos | **59 archivos, 793 casos** (`shared` 141, `server` 153, `app` 499) |
+| Pruebas Vitest | 49 archivos, unos 417 casos | **89 archivos, 1.121 casos** (`shared` 143, `server` 200, `app` 778) |
 | `npm run check` | en verde | en verde: formato, tipos, pruebas y build |
 | Multiusuario (RF-33 a RF-37, RNF-09) | ❌ sin implementar | ✅ implementado en servidor y cliente; 🟡 RNF-09 medido con dos teléfonos el 22/11/2026 (publicación y comentario visibles en 2 s, límite 5 s); **falta registrar el tiempo del envío de la cola sin conexión (límite 10 s)** |
-| Emoción inferida (RF-42) | 🟡 solo declarada | ✅ inferida del uso, con tono del asistente; 🟡 falta la lectura más lenta |
+| Emoción inferida (RF-42) | 🟡 solo declarada | ✅ inferida del uso; ajusta el tono del asistente y la velocidad de lectura |
 | Nivel y tono editables (RF-41) | 🟡 solo eligiendo otro perfil | ✅ editables en el Perfil |
 
 **Alcance.** Las salas en tiempo real se reemplazaron por la Comunidad, un espacio compartido asíncrono por REST con sondeo y cola sin conexión (ver [alcance](../../06-alcance.md) y la [arquitectura](../../arquitectura/README.md)). El rol de cuidador (RF-32) sigue fuera del MVP.
@@ -61,13 +61,13 @@ Código en `app/src/profile/`, `app/src/personalization/` y `app/src/community/`
 |---|---|---|---|
 | HU-27 Publicar mi receta adaptada | RF-33, RF-34 | ✅ | [`PublishRecipeButton`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/PublishRecipeButton.tsx#L26): alias, vista previa de lo que se publicará, «Mostrar motivos» desmarcado por defecto y aviso «Revisa que el texto no mencione tu salud» (CA-27.1, CA-27.2); montado en el panel de adaptación · [`toCommunityChanges`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/changes.ts#L7) quita los motivos si no hay consentimiento · [`CommunityScreen`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/CommunityScreen.tsx): lista accesible, más reciente primero, con plato, alias, fecha y conteos (CA-27.3) |
 | HU-28 Cocinar y conversar sobre una receta ajena | RF-35, RF-36, RF-37, RNF-09 | ✅ / 🟡 | «Cocinar esta receta» la abre como adaptada y pasa por `findAllergens` del perfil de quien la abre: con Rosa **bloquea hasta confirmar**, con Javier no (CA-28.1) · [`postSafety`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/postSafety.ts) marca cada receta de la lista con «⚠️ Contiene leche (para esposo)» o «✅ Sin alérgenos de tu perfil», con texto y ícono, sin ocultar ninguna; la marca también se lee en voz ([`postSafety.test.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/postSafety.test.ts)) · [`safety.test.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/safety.test.ts), [`safetyScreen.test.tsx`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/safetyScreen.test.tsx) · comentar por texto o por voz · cola sin conexión: [`flushOutbox`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/outbox.ts#L75) envía en orden, sin duplicar (conserva el `clientId`) y descarta los rechazos definitivos (CA-28.3) · sondeo y medida `community.visible` en [`useCommunityFeed`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/useCommunityFeed.ts#L23) (CA-28.2) · *prueba en dos teléfonos por el túnel (22/11/2026): la publicación y el comentario aparecen en el otro dispositivo en 2 s (CA-28.2, límite 5 s); la cola sin conexión envía sin duplicados (CA-28.3). Falta registrar el tiempo de ese envío contra el límite de 10 s* |
-| HU-29 Compartir mi logro y celebrar | RF-37, RF-36 | ✅ / 🟡 | [`ShareAchievementButton`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/ShareAchievementButton.tsx#L21) publica plato, valoración y alias, sin datos de salud (CA-29.1) · aplauso por toque, voz o pulgar arriba, una sola vez por publicación; al entrar, [`newApplause`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/applause.ts) avisa de los aplausos nuevos en lo que publicaste, una sola vez y sin contar el propio (CA-29.2); en teléfono, un segundo aplauso de la misma persona no suma · *el botón todavía no está montado en la pantalla de celebración, así que hoy solo se prueba como componente* |
+| HU-29 Compartir mi logro y celebrar | RF-37, RF-36 | ✅ / 🟡 | [`ShareAchievementButton`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/ShareAchievementButton.tsx#L21) publica plato, valoración y alias, sin datos de salud (CA-29.1) · aplauso por toque, voz o pulgar arriba, una sola vez por publicación; al entrar, [`newApplause`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/applause.ts) avisa de los aplausos nuevos en lo que publicaste, una sola vez y sin contar el propio (CA-29.2); en teléfono, un segundo aplauso de la misma persona no suma · montado en la [pantalla de celebración](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/screens/CelebrationScreen.tsx#L142), que también responde a «comparte mi logro» |
 
 ### E9 · Diseño emocional
 
 | HU | Req. | Estado | Evidencia |
 |---|---|---|---|
-| HU-33 Tono del asistente | RF-41, RF-42 | ✅ / 🟡 | Nivel de habilidad y tono editables en [`AssistantSettings`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/ProfileSections.tsx#L110); las sugerencias respetan el nivel (CA-33.1) · emoción inferida en `applyUsageEvent`: **3 repeticiones del mismo paso o 2 órdenes no entendidas en menos de 60 s** → `confused`, con aviso «Parece que este paso cuesta. Iré más despacio.» · [`currentFeeling`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/feeling.ts#L10): una emoción vale 30 minutos y la declarada no se pisa (CA-33.2) · el asistente ya usa la emoción reciente · *falta que la lectura en voz se haga más lenta con ella* |
+| HU-33 Tono del asistente | RF-41, RF-42 | ✅ / 🟡 | Nivel de habilidad y tono editables en [`AssistantSettings`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/ProfileSections.tsx#L110); las sugerencias respetan el nivel (CA-33.1) · emoción inferida en `applyUsageEvent`: **3 repeticiones del mismo paso o 2 órdenes no entendidas en menos de 60 s** → `confused`, con aviso «Parece que este paso cuesta. Iré más despacio.» · [`currentFeeling`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/feeling.ts#L10): una emoción vale 30 minutos y la declarada no se pisa (CA-33.2) · el asistente usa la emoción reciente para el tono y [`speechRate`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/output/speech.ts#L54) lee más despacio con nervios, confusión o cansancio vigentes ([`speechRate.test.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/output/speechRate.test.ts)) |
 
 ### Cobertura de criterios con pruebas
 
@@ -101,8 +101,6 @@ Todas son opcionales, tienen su forma en `shared/src/data/raw.ts` y sus converso
 | Pendiente | Requerimientos | Siguiente paso |
 |---|---|---|
 | Registrar el tiempo del envío de la cola sin conexión (≤ 10 s) | RNF-09, CA-28.3 | Repetir la prueba D por el túnel y exportar `community.queueFlush` (CA-28.2 ya se midió: 2 s) |
-| Montar «Compartir mi logro» en la celebración | RF-37, CA-29.1 | Lo monta la parte de la interfaz |
-
 | Probar con usuarios | CU-08, CU-13 a CU-16 | Sesiones de usabilidad |
 
 <!--
@@ -127,11 +125,11 @@ Capturas por tomar con el teléfono y guardar en docs/reportes/parte_4/capturas/
 Estado en `main` al corte:
 
 - ✅ Ruta `/comunidad` en `App.tsx`.
-- ✅ Comando de voz «para N porciones» (`setServings`) y prop `servings` en el panel de adaptación, que se envía a `/adapt` (CA-04.2).
-- ❌ Selector de porciones en la pantalla Receta (RF-05).
-- ❌ `ShareAchievementButton` en la celebración.
+- ✅ Selector de porciones en la pantalla Receta: [`ServingsStepper`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/screens/RecipeScreen.tsx#L50) táctil y comando de voz «para N porciones» (`setServings`); la receta se muestra escalada y `servings` viaja a `/adapt` (RF-05, CA-04.2).
+- ✅ `ShareAchievementButton` montado en la celebración.
 - ✅ `AccessibilitySetup` montado en el onboarding (nombre → alergias y dieta → accesibilidad → recorrido).
-- ❌ Auditorías: Lighthouse, WCAG 2.1 AA y navegadores (`auditorias.md`).
+- ✅ Navegación por foco con «siguiente», «anterior» y «confirmo» en cualquier pantalla ([`useFocusNavigation`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/ui/useFocusNavigation.ts#L94)), y rutas globales para ir al inicio, abrir el perfil y volver.
+- 🟡 Auditorías ([auditorias.md](auditorias.md)): Lighthouse medido en escritorio con emulación móvil (accesibilidad 100, rendimiento 82, LCP 4,8 s); falta la medición en un teléfono real y la matriz de navegadores.
 
 ## 4. Entrada, salida y modo prueba
 
@@ -140,9 +138,10 @@ Estado en `main` al corte:
 Estado en `main` al corte:
 
 - ✅ Comandos de la Comunidad y de porciones, y pantalla `community` en el contrato.
-- ❌ Modo prueba de voz y de gestos (RNF-04, RNF-05).
-- ❌ Resumen de métricas contra umbrales (CA-37.1).
-- ❌ Lectura más lenta con emoción reciente (RF-42).
+- ✅ Modo prueba de voz ([`voiceTrial.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/input/trial/voiceTrial.ts)) y de gestos ([`gestureTrial.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/input/trial/gestureTrial.ts)), que exportan los resultados de cada participante (RNF-04, RNF-05).
+- ✅ Resumen de métricas contra umbrales: [`summarizeMetrics`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/core/metricsReport.ts#L167) calcula percentiles y los compara con cada umbral, e incluye `community.visible` y `community.queueFlush` (CA-37.1).
+- ✅ Lectura más lenta con emoción reciente: [`speechRate`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/output/speech.ts#L54) (RF-42, CA-33.2).
+- ✅ La cámara de gestos también corre en el Inicio y en la Receta.
 
 ## 5. Servidor de la Comunidad, asistente y arquitectura
 
@@ -154,6 +153,7 @@ Estado en `main` al corte:
 - ✅ `PublishRecipeButton` montado en el panel de adaptación.
 - ✅ El asistente usa la emoción inferida reciente.
 - ✅ Arquitectura C4 con la Comunidad: [arquitectura-c4.md](arquitectura-c4.md).
+- ✅ Intención por LLM como último recurso para frases que ninguna regla local reconoce, asistente de adaptación por voz y cabeceras de seguridad en el servidor.
 - ✅ Medición de latencia del asistente con umbrales por proveedor (01/12/2026; Ollama con `llama3.2:3b` en CPU):
 
 | Proveedor | Ruta | Pedidos | Fallas | p50 | p90 | Umbral | Resultado |
@@ -171,4 +171,4 @@ Estado en `main` al corte:
 
 ## 6. Pruebas de usabilidad
 
-*La consolida la parte de entrada y salida en `docs/12-informe-usabilidad.md`, todavía por escribir.*
+El protocolo está en [11-protocolo-usabilidad.md](../../11-protocolo-usabilidad.md) (CU-01 a CU-16, consentimiento y anonimato). Los resultados los consolida la parte de entrada y salida en `docs/12-informe-usabilidad.md`, todavía por escribir.
