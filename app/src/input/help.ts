@@ -81,6 +81,8 @@ const VOICE_BY_SCREEN: Record<ScreenId, CommandType[]> = {
   recipe: [
     'startCooking',
     'adapt',
+    // "usar original" con el resultado de la adaptación a la vista.
+    'cancel',
     'setServings',
     'substitute',
     'share',

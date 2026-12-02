@@ -140,6 +140,12 @@ const RULES: Rule[] = [
   [/^donde estoy$/, () => ({ type: 'whereAmI' })],
   [/^(?:confirmo|confirmar|confirma)$/, () => ({ type: 'confirm' })],
   [/^(?:cancela|cancelar)$/, () => ({ type: 'cancel' })],
+  // Con el resultado de la adaptación a la vista, descarta la adaptada (`AdaptationPanel`). "Usar
+  // adaptada" no emite `confirm`: con el bloqueo por alérgeno lo desbloquearía sin «confirmo».
+  [
+    /^(?:usar|usa|uso|quiero|prefiero|me quedo con|quedarme con) (?:la )?(?:receta )?original$/,
+    () => ({ type: 'cancel' }),
+  ],
   [/^listo$/, () => ({ type: 'dismissAlert' })],
   [/^(?:apaga|deten|para|silencia|quita) (?:la )?alarma$/, () => ({ type: 'dismissAlert' })],
   [/^(?:saltar|salta|saltalo)(?: el paso)?$/, () => ({ type: 'skip' })],

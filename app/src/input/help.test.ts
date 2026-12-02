@@ -154,7 +154,13 @@ describe('ayuda con los comandos para manejar toda la app (manos libres)', () =>
   it('en la Receta se empieza a cocinar, se adapta y se vuelve', () => {
     const voice = helpFor(at('recipe'), PREFS).voice;
     expect(voice).toEqual(
-      expect.arrayContaining(['empieza a cocinar', 'adapta la receta', 'volver', 'ir al inicio']),
+      expect.arrayContaining([
+        'empieza a cocinar',
+        'adapta la receta',
+        'cancelar',
+        'volver',
+        'ir al inicio',
+      ]),
     );
   });
 

@@ -181,6 +181,19 @@ describe('navegación por voz', () => {
 
 describe('recetas por voz', () => {
   it.each([
+    'usar original',
+    'usa la original',
+    'me quedo con la receta original',
+    'prefiero la original',
+  ])('«%s» descarta la adaptación (cancel)', (phrase) => {
+    expect(parseCommand(phrase)).toEqual({ type: 'cancel' });
+  });
+
+  it('«usar adaptada» no emite confirm: no debe desbloquear un alérgeno (CA-06.2)', () => {
+    expect(parseCommand('usar adaptada')).not.toMatchObject({ type: 'confirm' });
+  });
+
+  it.each([
     ['abre el ají de gallina', { type: 'openRecipe', name: 'aji de gallina' }],
     ['quiero hacer lomo saltado', { type: 'openRecipe', name: 'lomo saltado' }],
     ['abre la receta del arroz con pollo', { type: 'openRecipe', name: 'arroz con pollo' }],
