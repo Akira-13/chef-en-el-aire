@@ -299,5 +299,12 @@ export function parseCommand(text: string): Command | null {
     const match = normalized.match(pattern);
     if (match) return build(match, text);
   }
-  return { type: 'ask', question: text.trim() };
+  return { type: 'ask', question: questionText(text) };
+}
+
+// «Chef, pregunta: ¿…?» es la forma de pedir una pregunta; la palabra no es parte de ella.
+const QUESTION_PREFIX = /^\s*pregunt(?:a|o|ar)\s*[:,]?\s+(?=\S)/i;
+
+function questionText(text: string): string {
+  return text.replace(QUESTION_PREFIX, '').trim();
 }

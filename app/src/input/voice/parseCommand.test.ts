@@ -68,6 +68,29 @@ describe('parseCommand (CA-13.1)', () => {
     });
   });
 
+  it('quita el prefijo «pregunta» de «chef, pregunta: …»', () => {
+    expect(parseCommand('pregunta: ¿cuánto tarda el arroz?')).toEqual({
+      type: 'ask',
+      question: '¿cuánto tarda el arroz?',
+    });
+    expect(parseCommand('Pregunta cuánto tarda')).toEqual({
+      type: 'ask',
+      question: 'cuánto tarda',
+    });
+    expect(parseCommand('pregunto, ¿puedo usar aceite?')).toEqual({
+      type: 'ask',
+      question: '¿puedo usar aceite?',
+    });
+  });
+
+  it('no quita «pregunta» cuando no es un prefijo ni cuando es lo único dicho', () => {
+    expect(parseCommand('esta pregunta es difícil')).toEqual({
+      type: 'ask',
+      question: 'esta pregunta es difícil',
+    });
+    expect(parseCommand('pregunta')).toEqual({ type: 'ask', question: 'pregunta' });
+  });
+
   it('no confunde una pregunta que empieza con una palabra de comando', () => {
     expect(parseCommand('sigue estando caliente la olla')).toMatchObject({ type: 'ask' });
   });

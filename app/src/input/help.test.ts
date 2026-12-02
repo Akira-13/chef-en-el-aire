@@ -46,6 +46,13 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
     expect(helpFor({ ...COOKING, screen: 'home' }, sinGestos).gestures).toEqual([]);
   });
 
+  it('en el Inicio y la Receta ofrece deslizar y confirmar, sin pausa', () => {
+    for (const screen of ['home', 'recipe'] as const) {
+      const commands = helpFor({ ...COOKING, screen }, PREFS).gestures.map((g) => g.command);
+      expect(commands).toEqual(['next', 'previous', 'confirm']);
+    }
+  });
+
   it('sin voz no ofrece comandos de voz', () => {
     const javier = { ...PREFS, voiceDisabled: true } satisfies Prefs;
     expect(helpFor(COOKING, javier).voice).toEqual([]);
