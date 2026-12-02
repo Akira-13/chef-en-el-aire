@@ -61,12 +61,47 @@ function OpenCommunityCommand() {
   return null;
 }
 
+// Comandos globales de navegación: "ir al inicio", "abre mi perfil" y "volver", por voz o
+// gesto ✌️ (RF-14, RF-24). En la cocina no se sale para no interrumpir la receta; en la
+// celebración `goHome` y `back` los atiende la propia pantalla, igual que `skip`.
+export function NavigationCommands() {
+  const navigate = useNavigate();
+  const { pathname, key } = useLocation();
+
+  useCommands(({ command }) => {
+    if (command.type !== 'goHome' && command.type !== 'openProfile' && command.type !== 'back') {
+      return;
+    }
+    if (pathname.startsWith('/cocinar/')) {
+      output.announce({ text: 'Termina o pausa la receta para salir', kind: 'info' });
+      return;
+    }
+    if (pathname === '/bienvenida') return;
+    if (command.type === 'openProfile') {
+      if (pathname === '/perfil') output.announce({ text: 'Ya estás en tu perfil', kind: 'info' });
+      else navigate('/perfil');
+      return;
+    }
+    if (pathname.startsWith('/listo/')) return;
+    if (pathname === '/') {
+      output.announce({ text: 'Ya estás en el inicio', kind: 'info' });
+      return;
+    }
+    // Sin pantalla anterior en el historial (enlace directo), "volver" lleva al inicio.
+    if (command.type === 'back' && key !== 'default') navigate(-1);
+    else navigate('/');
+  });
+
+  return null;
+}
+
 export function App() {
   useThemeFromProfile();
   return (
     <>
       <OfflineBanner />
       <OpenCommunityCommand />
+      <NavigationCommands />
       <Suspense fallback={<ScreenFallback />}>
         <Routes>
           <Route path="/" element={<HomeRoute />} />
