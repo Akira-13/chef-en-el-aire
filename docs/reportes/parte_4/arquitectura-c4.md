@@ -24,7 +24,7 @@ flowchart LR
     end
 
     subgraph servidor["Servidor · Express"]
-        api["/api/recipes"]
+        api["/api/recipes<br/>/api/health"]
         gateway["Gateway LLM<br/><small>/api/assistant</small>"]
         comunidad["Comunidad<br/><small>/api/community</small>"]
         archivo[("community.json")]
@@ -42,11 +42,14 @@ flowchart LR
 |---|---|---|
 | PWA | Pantallas, voz, gestos, salida multimodal, perfil y Comunidad; funciona sin conexión gracias al service worker | [`app/`](https://github.com/Akira-13/chef-en-el-aire/tree/main/app/src) |
 | IndexedDB + localStorage | Perfil (IndexedDB); receta en curso, temporizadores y datos de la Comunidad en el dispositivo: clave del dispositivo, ids de lo propio y cola sin conexión (localStorage) | [`profile/storage.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/storage.ts), [`community/storage.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/storage.ts) |
-| `/api/recipes` | Sirve el recetario de `datos/recetas.json` | [`server/src/app.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/server/src/app.ts) |
-| Gateway LLM | Adapta recetas, responde dudas, explica pasos | [`server/src/assistant`](https://github.com/Akira-13/chef-en-el-aire/tree/main/server/src/assistant) |
+| API de recetas | `GET /api/recipes` y `GET /api/recipes/:id` sirven el recetario de `datos/recetas.json`; `GET /api/health` informa el proveedor principal y el alterno del LLM y si la Comunidad puede escribir (`community.writable`) | [`server/src/app.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/server/src/app.ts) |
+| Gateway LLM | Adapta recetas, responde dudas, explica pasos y traduce frases libres a comandos (`/intent`) | [`server/src/assistant`](https://github.com/Akira-13/chef-en-el-aire/tree/main/server/src/assistant) |
 | Comunidad | Publicaciones, comentarios, aplausos y borrado de lo propio; guarda todo en un archivo JSON | [`server/src/community`](https://github.com/Akira-13/chef-en-el-aire/tree/main/server/src/community) |
 
 El paquete [`shared/`](https://github.com/Akira-13/chef-en-el-aire/tree/main/shared/src) lo usan tanto el cliente como el servidor. Ahí están los tipos, los comandos, la detección de alérgenos, el escalado de porciones y el contrato de la Comunidad ([`community.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/shared/src/community.ts): rutas, límites y tipos). **Ninguna de esas reglas depende del LLM.**
+
+- **Cabeceras de seguridad:** todas las respuestas llevan una política de contenido (CSP), `Cross-Origin-Opener-Policy`, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy` ([`securityHeaders.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/server/src/securityHeaders.ts)); `vercel.json` repite los mismos valores y agrega `Strict-Transport-Security`.
+- **Despliegue en Vercel:** `vercel.json` define dos servicios, `app` (Vite) y `server` (Express, entrada `src/index.ts`), y reescribe `/api/*` hacia el servidor y el resto hacia la PWA. En local, `npm run demo` sirve ambos desde un solo puerto.
 
 ## Nivel 3 · Componentes
 
@@ -54,14 +57,15 @@ El paquete [`shared/`](https://github.com/Akira-13/chef-en-el-aire/tree/main/sha
 
 ```mermaid
 flowchart LR
-    rutas["Rutas<br/><small>/adapt · /ask · /explain</small>"] --> prompts["Prompts<br/><small>tono según nivel</small>"]
+    rutas["Rutas<br/><small>/adapt · /ask · /explain · /intent</small>"] --> prompts["Prompts<br/><small>tono según nivel</small>"]
     prompts --> selector["ProviderSelector"]
     selector --> llm["LLMProvider<br/><small>DeepSeek · Ollama</small>"]
     selector --> validador["Validador de alérgenos<br/><small>local, sin LLM</small>"]
     validador --> rutas
 ```
 
-- **Respaldo:** si el proveedor principal falla o tarda más de 8 s, se usa el alterno. Si este también falla, el servidor responde «no disponible» y el cliente sigue mostrando la receta original (RF-10).
+- **Respaldo:** si el proveedor principal falla o tarda más de 8 s (15 s con Ollama, según `tiempos_limite_ms` en `server/llm.config.json`), se usa el alterno. Si este también falla, el servidor responde «no disponible» y el cliente sigue mostrando la receta original (RF-10).
+- **Intención (`/intent`):** traduce una frase libre a un comando de la pantalla. Tiene un límite propio de 3,5 s (`INTENT_TIMEOUT_MS`) y, si ningún proveedor responde, devuelve `503` con `{ "status": "unavailable" }`. `parseIntent` ([`parser.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/server/src/assistant/parser.ts)) valida en 3 capas: que sea un `Command` válido (esquema de `shared`), que su tipo esté en `allowed` y que no sea `confirm`, que desbloquearía un alérgeno. La ruta está disponible en el servidor y se prueba con `curl`; el cliente de la app (`assistantClient.intent`) existe, pero todavía no se invoca desde las pantallas.
 - **Agregar un proveedor:** basta con un adaptador nuevo que implemente [`LLMProvider`](https://github.com/Akira-13/chef-en-el-aire/blob/main/server/src/llm/LLMProvider.ts) (RNF-14).
 - **Alérgenos:** el validador revisa toda receta adaptada y bloquea las que contengan alérgenos del perfil (RF-07, RNF-06).
 
@@ -75,7 +79,7 @@ flowchart LR
     almacen --> archivo[("server/.data/community.json")]
 ```
 
-- **Rutas:** `GET /posts`, `POST /posts`, `POST /posts/:id/comments`, `POST /posts/:id/applause` y `DELETE /posts/:id`. Los errores son `400` con un mensaje en español, `403` al borrar lo ajeno, `404` si la publicación no existe y `503` si falla el disco (RF-33 a RF-37).
+- **Rutas:** `GET /posts`, `POST /posts`, `POST /posts/:id/comments`, `POST /posts/:id/applause` y `DELETE /posts/:id`. Los errores son `400` con un mensaje en español, `403` al borrar lo ajeno, `404` si la publicación no existe, `429` si un dispositivo pasa de 10 publicaciones por hora (`PostRateLimitError`, `MAX_POSTS_PER_HOUR`) y `503` si falla el disco. También se rechazan con `400` los textos con enlaces `http(s)://` (RF-33 a RF-37).
 - **Almacenamiento:** las publicaciones viven en memoria y se guardan en el archivo de `COMMUNITY_FILE` (por defecto `server/.data/community.json`). Cada cambio se escribe en un archivo temporal y se renombra, y las escrituras se encadenan para que dos pedidos no se pisen. Se conservan 200 publicaciones como máximo y 200 comentarios por publicación; el archivo se siembra con dos publicaciones de demostración.
 - **Sin duplicados:** cada publicación y comentario trae un `clientId`; si llega otra vez, el servidor devuelve el existente en lugar de crear uno nuevo (RNF-09).
 - **Privacidad:** la `deviceKey` del dispositivo se guarda con hash SHA-256 y nunca se devuelve. Sirve para que cada dispositivo aplauda una vez por publicación y solo pueda borrar lo suyo.
@@ -112,6 +116,10 @@ flowchart LR
 ```
 
 - **Todos los canales publican el mismo comando** en [`commandBus`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/core/commandBus.ts). Gracias a eso, cada acción se puede hacer por al menos dos canales (RF-12, RF-24). La pantalla de la Comunidad también reacciona a esos comandos: se recorre con «siguiente» y «anterior», y se aplaude por voz, gesto o toque (RF-36).
+- **Gestos por pantalla:** la cámara corre en el Inicio, la Receta, la cocina, la celebración, la bienvenida y la Comunidad (`GESTURE_SCREENS` en [`help.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/input/help.ts)); la ayuda de cada pantalla solo ofrece los gestos que allí funcionan.
+- **Navegación por foco:** en el Inicio y la Receta, [`useFocusNavigation`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/ui/useFocusNavigation.ts) recorre los controles con «siguiente», «anterior» y «confirmo», que publican por igual la voz, los gestos y el teclado (RF-14, RF-24).
+- **Navegación global:** `NavigationCommands` y `OpenCommunityCommand` ([`App.tsx`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/App.tsx)) atienden «ir al inicio», «abre mi perfil», «volver» y «abre la comunidad» desde cualquier pantalla; en la cocina no navegan, para no interrumpir la receta.
+- **Modo de prueba:** [`app/src/input/trial/`](https://github.com/Akira-13/chef-en-el-aire/tree/main/app/src/input/trial) trae los paneles del facilitador (`?prueba=voz`, `?prueba=gestos` o `?prueba=metricas`) para las pruebas de usabilidad.
 - **Privacidad:** el video de la cámara no sale del dispositivo (RNF-11).
 
 ## Decisión: asíncrono en vez de WebSocket

@@ -1,9 +1,9 @@
 # Chef en el Aire: cocina manos libres
 
 
-Proyecto del curso **CC451 · Interacción Humano-Computador**, entrega **PC2**.
+Proyecto del curso **CC451 · Interacción Humano-Computador**, entrega **PC4**.
 
-**Chef en el Aire** es una aplicación web progresiva (PWA) que permite seguir una receta sin tocar la pantalla: el usuario avanza los pasos con **gestos en el aire** o con **la voz**, ve cada paso en una **superposición grande con temporizadores**, y un **asistente con LLM** adapta la receta a sus alergias, a su despensa y a su nivel de habilidad. También permite **cocinar a distancia con otra persona** con los pasos sincronizados.
+**Chef en el Aire** es una aplicación web progresiva (PWA) que permite seguir una receta sin tocar la pantalla: el usuario avanza los pasos con **gestos en el aire** o con **la voz**, ve cada paso en una **superposición grande con temporizadores**, y un **asistente con LLM** adapta la receta a sus alergias, a su despensa y a su nivel de habilidad. También ofrece una **Comunidad asíncrona** donde se publican recetas adaptadas, se comentan y se aplauden los platos terminados, sin necesidad de coincidir en el horario.
 
 - **Video de la PC2:** [Enlace](https://drive.google.com/file/d/1gzogmhDqzjGPIxW2cg_0yGTsGrCo4aZh/view?usp=sharing)
 
@@ -49,7 +49,9 @@ Diseñar una interfaz de cocina **sin contacto, multimodal y accesible** que per
 | Criterios de usabilidad | [docs/08-criterios-usabilidad.md](docs/08-criterios-usabilidad.md) |
 | Alternativas de diseño | [docs/09-alternativas-diseno.md](docs/09-alternativas-diseno.md) |
 | Matriz de trazabilidad | [docs/10-matriz-trazabilidad.md](docs/10-matriz-trazabilidad.md) |
+| Protocolo de usabilidad | [docs/11-protocolo-usabilidad.md](docs/11-protocolo-usabilidad.md) |
 | Arquitectura (C4) | [docs/arquitectura/](docs/arquitectura/) |
+| Reportes de las entregas (partes 3 y 4) | [docs/reportes/](docs/reportes/) |
 | Diseño, bocetos y prototipo | [diseno/](diseno/) |
 
 
@@ -68,22 +70,31 @@ La interfaz nunca llama a un proveedor de LLM directamente. Todo pasa por el **G
 
 ```
 ServicioAsistente → ConstructorDePrompts → SelectorDeProveedor → ProveedorLLM
-                                                                  ├── AdaptadorRemoto (Claude u otro)
+                                                                  ├── AdaptadorRemoto (DeepSeek)
                                                                   └── AdaptadorOllama (local)
                   ← ValidadorDeAlergenos ← ParserDeReceta ←───────┘
 ```
 
 - **Cambiar de proveedor** es cambiar la configuración, sin tocar la interfaz de usuario (RF-09):
   ```json
-  { "llm": { "principal": "remoto", "alterno": "ollama", "tiempo_limite_ms": 8000 } }
+  { "llm": { "principal": "remoto", "alterno": "ollama", "tiempo_limite_ms": 8000,
+             "tiempos_limite_ms": { "ollama": 15000 } } }
   ```
 - **Añadir un proveedor** es escribir un adaptador nuevo que implemente `ProveedorLLM` (RNF-14).
 - **Respaldo:** si el principal falla o supera el tiempo límite, se usa el alterno; si ambos fallan, la receta sigue sin adaptar y se avisa al usuario (RF-10).
+- **Rutas del asistente:** `POST /api/assistant/adapt`, `/ask`, `/explain` e `/intent`. `/intent` traduce una frase libre a un comando de la pantalla, con límite propio de 3,5 s, y nunca devuelve `confirm`, que desbloquearía un alérgeno. La ruta existe en el servidor y se prueba con `curl` ([INSTALACION.md](INSTALACION.md)); el cliente de la app aún no la usa.
 - **Seguridad:** toda respuesta se convierte al formato JSON de [`datos/recetas.json`](datos/recetas.json) y pasa por un **validador local de alérgenos** que no depende del LLM. Si encuentra un alérgeno del perfil, bloquea la receta y pide confirmación explícita (RF-07, RNF-06).
+
+### Otros aspectos de la arquitectura
+
+- **Cabeceras de seguridad:** todas las respuestas llevan una política de contenido y otras cabeceras (`server/src/securityHeaders.ts`; en Vercel, `vercel.json`).
+- **PWA y modo sin conexión:** la app se compila con `vite-plugin-pwa` y un service worker que guarda la app, el modelo de gestos y el recetario.
+- **Cámara de gestos:** corre en el Inicio, la Receta, la cocina, la celebración, la bienvenida y la Comunidad (`GESTURE_SCREENS` en `app/src/input/help.ts`); el video no sale del dispositivo.
+- **Diseño emocional:** la voz lee más despacio (`speechRate` en `app/src/output/speech.ts`) cuando la última emoción declarada es de nervios, confusión o cansancio y es reciente.
 
 ### Modelo del perfil de usuario persistente
 
-El perfil se guarda en el dispositivo (IndexedDB) para funcionar sin conexión y se sincroniza con el servidor cuando hay red. Su estructura es la de [`datos/perfiles.json`](datos/perfiles.json):
+El perfil se guarda solo en el dispositivo (IndexedDB) para funcionar sin conexión; el servidor no lo recibe ni lo sincroniza. Su estructura es la de [`datos/perfiles.json`](datos/perfiles.json):
 
 | Bloque | Contenido | Quién lo escribe |
 |---|---|---|
@@ -153,7 +164,9 @@ chef-en-el-aire/
 │   └── perfiles.json
 ├── docs/
 │   ├── 01-stakeholders.md … 10-matriz-trazabilidad.md
-│   └── arquitectura/        # Diagrama C4
+│   ├── 11-protocolo-usabilidad.md
+│   ├── arquitectura/        # Diagrama C4
+│   └── reportes/            # Informes de las partes 3 y 4
 └── diseno/
     ├── README.md
     ├── bocetos/             # 3 alternativas (A voz, B gestos, C tablero cálido: elegida)
