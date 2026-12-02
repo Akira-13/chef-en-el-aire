@@ -4,13 +4,13 @@
 
 Continúa el [reporte de la parte 3](../parte_3/reporte-implementacion.md). Presenta lo que se agregó después: la **Comunidad asíncrona** (RF-33 a RF-37, RNF-09), el **perfil ampliado** con la emoción inferida (RF-41, RF-42) y los cambios de las demás partes. Sigue el mismo formato: por cada historia ([07](../../07-historias-usuario.md)) se indican los criterios cubiertos, los enlaces al código y a sus pruebas, y las capturas. Los requerimientos están en [05](../../05-requerimientos.md) y su estado en la [matriz de trazabilidad](../../10-matriz-trazabilidad.md).
 
-> **Corte:** 01/12/2026, rama `main` en el commit `116cce7`.
+> **Corte:** 01/12/2026, rama `main` en el commit `a71ef37` más los cambios de la rama `aaron`.
 
 ## 1. Resumen
 
 | Indicador | Parte 3 | Parte 4 |
 |---|---|---|
-| Pruebas Vitest | 49 archivos, unos 417 casos | **89 archivos, 1.121 casos** (`shared` 143, `server` 200, `app` 778) |
+| Pruebas Vitest | 49 archivos, unos 417 casos | **94 archivos, 1.251 casos** (`shared` 143, `server` 200, `app` 908) |
 | `npm run check` | en verde | en verde: formato, tipos, pruebas y build |
 | Multiusuario (RF-33 a RF-37, RNF-09) | ❌ sin implementar | ✅ implementado en servidor y cliente; 🟡 RNF-09 medido con dos teléfonos el 22/11/2026 (publicación y comentario visibles en 2 s, límite 5 s); **falta registrar el tiempo del envío de la cola sin conexión (límite 10 s)** |
 | Emoción inferida (RF-42) | 🟡 solo declarada | ✅ inferida del uso; ajusta el tono del asistente y la velocidad de lectura |
@@ -37,6 +37,7 @@ Código en `app/src/profile/`, `app/src/personalization/` y `app/src/community/`
 | HU | Req. | Estado | Evidencia |
 |---|---|---|---|
 | HU-01 Sugerencias | RF-01 | ✅ | [`suggestRecipes`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/suggest.ts#L62): exactamente 3; nunca relaja los alérgenos; relaja primero el tiempo y luego la dificultad, y lo explica · pruebas CA-01.1 a CA-01.3 en [`index.test.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/index.test.ts) |
+| HU-01 «algo rápido» y «algo fácil» | RF-01 | ✅ | En el Inicio, [`answerHomeQuestion`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/homeQuestion.ts) filtra las sugerencias por tiempo (≤ 30 min) o por nivel básico, y si ninguna cumple dice cuál se acerca más · [`homeQuestion.test.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/homeQuestion.test.ts) |
 | HU-02 Búsqueda | RF-02 | ✅ | [`searchRecipes`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/search.ts#L39) sin tildes; [`findSimilarRecipes`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/search.ts#L84) cuando no hay resultados · CA-02.1 a CA-02.3 |
 | HU-03 Despensa | RF-03 | ✅ | [`pantryStatus`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/pantry.ts#L20) (tengo / falta / sustituir), [`substituteFor`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/personalization/substitutions.ts#L135) («caldo de pollo + maicena» por leche evaporada), [`PantryEditor`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/ProfileSections.tsx#L24); «tengo papa, pollo y ají amarillo» por voz en [`index.test.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/index.test.ts) · CA-03.1 a CA-03.3 |
 
@@ -45,6 +46,7 @@ Código en `app/src/profile/`, `app/src/personalization/` y `app/src/community/`
 | HU | Req. | Estado | Evidencia |
 |---|---|---|---|
 | HU-22 Ajustes y configuración inicial | RF-25 | ✅ / 🟡 | [`AccessibilitySettings`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/AccessibilitySettings.tsx#L144): canales, verbosidad, letra, contraste, volumen, tiempo de espera de la voz y gestos; cada cambio se guarda al instante y lo aplican el tema, la voz, los gestos y la salida · CA-22.1 y CA-18.3 (no deja desactivar el último canal) en [`ProfileScreen.test.tsx`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/ProfileScreen.test.tsx) · [`AccessibilitySetup`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/AccessibilitySetup.tsx#L31) en 3 pantallas (CA-22.2) · el onboarding lo monta: nombre (CA-22.3) → alergias y dieta (CA-23.3) → accesibilidad → recorrido |
+| Bienvenida y Perfil por voz y gestos | RF-24, RF-23, RF-25, RF-28 | ✅ | Toda la configuración se hace sin tocar la pantalla. **Por voz:** «me llamo…» en [`NameSetup`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/NameSetup.tsx); «soy alérgico al cacahuate» marca maní con el diccionario del validador ([`allergensFromSpeech`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/dietary.ts)) y un alérgeno desconocido no marca nada; «letra más grande», «alto contraste», «lectura breve» y «más volumen» con [`preferenceChange`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/accessibility.ts), que avisa al llegar al máximo; «mi alias es…» con la misma validación del alias, que ahora también rechaza datos de salud ([`profileCommands.ts`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/profileCommands.ts), [`useAliasCommand`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/community/AliasField.tsx)). **Por gestos:** la navegación por foco recorre las opciones y el pulgar arriba las marca; en el nombre, el pulgar arriba sigue como «Cocinero». **Seguridad:** «Borrar mis datos» solo se confirma tocando o diciendo «confirmo», nunca con el pulgar arriba (`data-nav-confirm="voice-only"`). **Gestos activos:** cada gesto, incluida la V para volver, se activa o desactiva en Accesibilidad (RF-23), y los perfiles nuevos traen la V activa · pruebas en [`NameSetup.test.tsx`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/NameSetup.test.tsx), [`DietarySetup.test.tsx`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/DietarySetup.test.tsx) y [`ProfileScreen.test.tsx`](https://github.com/Akira-13/chef-en-el-aire/blob/main/app/src/profile/ProfileScreen.test.tsx) |
 
 ### E7 · Personalización continua
 
@@ -76,7 +78,7 @@ Código en `app/src/profile/`, `app/src/personalization/` y `app/src/community/`
 | HU-01 | CA-01.1, CA-01.2, CA-01.3 |
 | HU-02 | CA-02.1, CA-02.2, CA-02.3 |
 | HU-03 | CA-03.1, CA-03.2, CA-03.3 |
-| HU-22 | CA-22.1, CA-22.2, CA-18.3 |
+| HU-22 | CA-22.1, CA-22.2, CA-22.3, CA-23.3, CA-18.3 (también por voz y gestos) |
 | HU-23 | CA-23.1, CA-23.2 |
 | HU-24 | CA-24.1, CA-24.2, CA-24.3 |
 | HU-25 | CA-25.1, CA-25.2, CA-25.3 |
@@ -101,6 +103,8 @@ Todas son opcionales, tienen su forma en `shared/src/data/raw.ts` y sus converso
 | Pendiente | Requerimientos | Siguiente paso |
 |---|---|---|
 | Registrar el tiempo del envío de la cola sin conexión (≤ 10 s) | RNF-09, CA-28.3 | Repetir la prueba D por el túnel y exportar `community.queueFlush` (CA-28.2 ya se midió: 2 s) |
+| Recorrido manos libres en el teléfono: bienvenida, alergias, ajustes y alias solo con voz y solo con gestos | RF-24 | Probar por el túnel; con el perfil de Diego, comprobar que el pulgar arriba no confirma «Borrar mis datos» |
+| Comandos de voz directos para «borra mis datos», «exporta mis datos» y «olvida que…» | RF-24, RNF-11 | Hoy se llega con «siguiente» y «confirmo». Un comando propio necesita una regla en el reconocedor de voz y en el esquema del servidor |
 | Probar con usuarios | CU-08, CU-13 a CU-16 | Sesiones de usabilidad |
 
 <!--
