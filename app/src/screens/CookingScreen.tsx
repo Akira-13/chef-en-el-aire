@@ -1,10 +1,9 @@
 // Modo cocina: un paso a la vez en tipografía grande (RF-11), controlado por cualquier canal a
 // través del bus de comandos (RF-12).
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Step } from '@chef/shared';
-import { AssistantPanel } from '../assistant/AssistantPanel';
 import { requestAlertPermission } from '../cooking/backgroundAlert';
 import { encouragement, estimatedReadingMs, substitutedIngredients } from '../cooking/progress';
 import { clearCookingSession } from '../cooking/session';
@@ -34,6 +33,12 @@ import { useVoiceSubstitution } from '../personalization/useVoiceSubstitution';
 import { Button, Card, Chip, cx, Icon, IconButton, ProgressBar, Screen } from '../ui';
 import { formatDuration } from '../ui/labels';
 import styles from './cookingScreen.module.css';
+import shared from './shared.module.css';
+
+// El asistente no se necesita para mostrar el paso: se descarga aparte (RNF-10).
+const AssistantPanel = lazy(() =>
+  import('../assistant/AssistantPanel').then((module) => ({ default: module.AssistantPanel })),
+);
 
 const LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
 
@@ -314,7 +319,15 @@ export function CookingScreen() {
             )}
           </Card>
 
-          <AssistantPanel recipe={recipe} step={step} />
+          <Suspense
+            fallback={
+              <p role="status" className={shared.loading}>
+                Cargando…
+              </p>
+            }
+          >
+            <AssistantPanel recipe={recipe} step={step} />
+          </Suspense>
         </div>
 
         <footer className={styles.dock}>
