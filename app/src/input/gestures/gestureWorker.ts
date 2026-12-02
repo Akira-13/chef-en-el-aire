@@ -15,6 +15,14 @@ interface WorkerScope {
 
 const scope = self as unknown as WorkerScope;
 
+// MediaPipe escribe sus mensajes informativos con console.error ("INFO: Created TensorFlow Lite
+// XNNPACK delegate for CPU."), y Lighthouse los cuenta como errores. Solo esos pasan a info.
+const consoleError = console.error.bind(console);
+console.error = (...args: unknown[]) => {
+  if (typeof args[0] === 'string' && args[0].startsWith('INFO:')) console.info(...args);
+  else consoleError(...args);
+};
+
 // MediaPipe carga el wasm con `importScripts`, que no existe en un Worker de tipo módulo, y en ese
 // caso usa `self.import` si está definido. El cargador ES deja `ModuleFactory` en globalThis, pero
 // MediaPipe lo borra al usarlo y un `import()` repetido no vuelve a ejecutar el módulo: si la GPU

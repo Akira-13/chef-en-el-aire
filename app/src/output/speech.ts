@@ -2,6 +2,7 @@
 
 import type { AccessibilityPrefs, DeclaredFeeling, Feeling, Verbosity } from '@chef/shared';
 import type { Announcement } from '../core/contracts';
+import { canPlayAudio } from './activation';
 
 type VoiceLike = Pick<SpeechSynthesisVoice, 'lang'>;
 
@@ -108,13 +109,16 @@ export interface SpeakOptions {
   onEnd?: () => void;
 }
 
-/** Lee `text` en voz alta. Devuelve false si el navegador no tiene síntesis de voz. */
+/**
+ * Lee `text` en voz alta. Devuelve false si el navegador no tiene síntesis de voz o si todavía
+ * no deja sonar nada (`canPlayAudio`): quien llama muestra entonces el subtítulo.
+ */
 export function speak(
   text: string,
   { volume, rate = NORMAL_RATE, interrupt, onStart, onEnd }: SpeakOptions,
 ): boolean {
   const engine = synth();
-  if (!engine || typeof SpeechSynthesisUtterance === 'undefined') return false;
+  if (!engine || typeof SpeechSynthesisUtterance === 'undefined' || !canPlayAudio()) return false;
   if (interrupt) engine.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = spanishVoice();
