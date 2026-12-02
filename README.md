@@ -82,7 +82,7 @@ ServicioAsistente → ConstructorDePrompts → SelectorDeProveedor → Proveedor
   ```
 - **Añadir un proveedor** es escribir un adaptador nuevo que implemente `ProveedorLLM` (RNF-14).
 - **Respaldo:** si el principal falla o supera el tiempo límite, se usa el alterno; si ambos fallan, la receta sigue sin adaptar y se avisa al usuario (RF-10).
-- **Rutas del asistente:** `POST /api/assistant/adapt`, `/ask`, `/explain` e `/intent`. `/intent` traduce una frase libre a un comando de la pantalla, con límite propio de 3,5 s, y nunca devuelve `confirm`, que desbloquearía un alérgeno. La ruta existe en el servidor y se prueba con `curl` ([INSTALACION.md](INSTALACION.md)); el cliente de la app aún no la usa.
+- **Rutas del asistente:** `POST /api/assistant/adapt`, `/ask`, `/explain` e `/intent`. `/intent` traduce una frase libre a un comando de la pantalla, con límite propio de 3,5 s, y nunca devuelve `confirm`, que desbloquearía un alérgeno. La voz de la app la usa como último recurso cuando ninguna regla local reconoce la frase y hay conexión; también se prueba directamente con `curl` ([INSTALACION.md](INSTALACION.md)).
 - **Seguridad:** toda respuesta se convierte al formato JSON de [`datos/recetas.json`](datos/recetas.json) y pasa por un **validador local de alérgenos** que no depende del LLM. Si encuentra un alérgeno del perfil, bloquea la receta y pide confirmación explícita (RF-07, RNF-06).
 
 ### Otros aspectos de la arquitectura
