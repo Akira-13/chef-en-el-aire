@@ -42,7 +42,14 @@ describe('ayuda contextual (RF-14, CA-12.3)', () => {
   it('solo muestra los gestos habilitados y en pantallas con cámara', () => {
     const rosa = { ...PREFS, enabledGestures: ['palma_abierta_pausar'] } satisfies Prefs;
     expect(helpFor(COOKING, rosa).gestures.map((g) => g.command)).toEqual(['pause']);
-    expect(helpFor({ ...COOKING, screen: 'home' }, PREFS).gestures).toEqual([]);
+    expect(helpFor({ ...COOKING, screen: 'profile' }, PREFS).gestures).toEqual([]);
+  });
+
+  it('en el Inicio y la Receta ofrece deslizar y confirmar, sin pausa', () => {
+    for (const screen of ['home', 'recipe'] as const) {
+      const commands = helpFor({ ...COOKING, screen }, PREFS).gestures.map((g) => g.command);
+      expect(commands).toEqual(['next', 'previous', 'confirm']);
+    }
   });
 
   it('sin voz no ofrece comandos de voz', () => {

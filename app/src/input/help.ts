@@ -34,8 +34,17 @@ export interface HelpContent {
   touch: boolean;
 }
 
-// En la Comunidad, deslizar cambia de publicación y el pulgar arriba (`confirm`) aplaude.
-export const GESTURE_SCREENS: ScreenId[] = ['cooking', 'celebration', 'onboarding', 'community'];
+// En la Comunidad, deslizar cambia de publicación y el pulgar arriba (`confirm`) aplaude. En el
+// Inicio y la Receta, deslizar mueve el foco entre los controles y el pulgar arriba lo activa
+// (navegación por foco, RF-24): sin la cámara ahí no se podría llegar a cocinar con gestos.
+export const GESTURE_SCREENS: ScreenId[] = [
+  'home',
+  'recipe',
+  'cooking',
+  'celebration',
+  'onboarding',
+  'community',
+];
 
 // Pantallas donde corre el reconocimiento de voz. Es la única lista: `InputLayer` enciende el
 // micrófono con ella y la ayuda contextual solo ofrece comandos de voz donde está encendido, para
@@ -134,6 +143,14 @@ function screenGestures(ctx: CommandContext) {
           'confirm',
           COMMAND_LABELS.applaud,
         ),
+      ];
+    case 'home':
+    case 'recipe':
+      // Navegación por foco: no hay nada que pausar.
+      return [
+        gesture('deslizar_siguiente', 'arrow-left', 'desliza la mano hacia tu izquierda', 'next'),
+        gesture('deslizar_anterior', 'arrow-right', 'desliza la mano hacia tu derecha', 'previous'),
+        gesture('pulgar_arriba_confirmar', 'thumbs-up', 'pulgar arriba', 'confirm'),
       ];
     default:
       return [
