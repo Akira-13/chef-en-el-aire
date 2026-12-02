@@ -20,6 +20,18 @@ const PREFS: Prefs = {
 const COOKING: CommandContext = { screen: 'cooking', activeTimers: [], alertActive: false };
 
 describe('ayuda contextual (RF-14, CA-12.3)', () => {
+  it('en la bienvenida ofrece solo lo que vale en el paso en curso', () => {
+    const at = (onboardingStep: CommandContext['onboardingStep']): string[] =>
+      helpFor({ screen: 'onboarding', onboardingStep, activeTimers: [], alertActive: false }, PREFS)
+        .voice;
+    expect(at('name')).toContain('me llamo…');
+    expect(at('name')).not.toContain('soy alérgico a… / ya puedo comer…');
+    expect(at('diet')).toContain('soy alérgico a… / ya puedo comer…');
+    expect(at('accessibility')).toContain('letra más grande / alto contraste…');
+    expect(at('tour')).toContain('volver');
+    expect(at('tour')).not.toContain('me llamo…');
+  });
+
   it('incluye "inicia temporizador" solo si el paso tiene temporizador', () => {
     expect(helpFor(COOKING, PREFS).voice).not.toContain('inicia temporizador');
     expect(helpFor({ ...COOKING, stepHasTimer: true }, PREFS).voice).toContain(

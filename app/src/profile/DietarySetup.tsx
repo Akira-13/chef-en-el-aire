@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { ALLERGEN_CATEGORIES, ALLERGEN_LABELS, type AllergenCategory } from '@chef/shared';
+import { useCommands } from '../core/commandBus';
 import { output, profileService, useProfile } from '../core/services';
 import { Button } from '../ui';
 import { useFocusNavigation } from '../ui/useFocusNavigation';
@@ -110,10 +111,14 @@ export interface DietarySetupProps {
 export function DietarySetup({ onDone }: DietarySetupProps) {
   useAllergyCommands();
   useFocusNavigation();
+  // El aviso dice «sigue con Continuar»: decir «continuar» (o «sigue») hace lo mismo que el botón.
+  useCommands(({ command }) => {
+    if (command.type === 'resume') onDone();
+  });
 
   useEffect(() => {
     output.announce({
-      text: 'Tu alimentación. Marca tus alergias y elige tu dieta, o di por ejemplo «soy alérgico al maní». Si no tienes alergias, sigue con Continuar.',
+      text: 'Tu alimentación. Marca tus alergias y elige tu dieta, o di por ejemplo «soy alérgico al maní». Si no tienes alergias, sigue con Continuar. Si necesitas ayuda, di «chef, ayuda».',
       short: 'Marca tus alergias o dilas por voz.',
       kind: 'info',
     });

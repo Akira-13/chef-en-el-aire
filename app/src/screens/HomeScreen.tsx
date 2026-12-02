@@ -133,6 +133,9 @@ export function HomeScreen() {
       }
     >
       <h1 className={styles.greeting}>Hola, {profile.name}</h1>
+      {profile.accessibility.activeInputs.includes('voz') && (
+        <p className={shared.muted}>Di «chef, ayuda» para ver qué puedes decir aquí.</p>
+      )}
 
       <label className={styles.search}>
         <span className="visually-hidden">Buscar receta o ingrediente</span>

@@ -247,6 +247,7 @@ export function CommunityScreen(): ReactElement {
     output.announce({
       text: `${postHeadline(item.post)}.${safety ? ` ${safety.text}.` : ''}${item.pending ? ' Pendiente de enviar.' : ''}`,
       kind: 'info',
+      interrupt: true,
     });
   }
 

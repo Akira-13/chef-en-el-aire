@@ -257,6 +257,18 @@ describe('OnboardingScreen: configuración de accesibilidad (CA-22.2)', () => {
     container.remove();
   });
 
+  it('«continuar» por voz avanza la configuración como los botones', async () => {
+    await submitName('Lucía');
+    await submitDietary();
+    expect(container.textContent).toContain('Paso 1 de 3');
+    await act(async () => void commandBus.emit({ type: 'resume' }, 'voice'));
+    expect(container.textContent).toContain('Paso 2 de 3');
+    await act(async () => void commandBus.emit({ type: 'resume' }, 'voice'));
+    expect(container.textContent).toContain('Paso 3 de 3');
+    await act(async () => void commandBus.emit({ type: 'resume' }, 'voice'));
+    expect(heading()).toBe('¡Hola, Chef!');
+  });
+
   it('empieza con la configuración en 3 pantallas y luego sigue el recorrido', async () => {
     await submitName('Lucía');
     await submitDietary();
@@ -338,6 +350,20 @@ describe('OnboardingScreen (HU-36)', () => {
     expect(text).toContain('«confirmo»');
     expect(text).toContain('volver');
     expect(text).toContain('dos dedos en V');
+  });
+
+  it('los gestos recorren y activan «Continuar» y la V retrocede un paso', async () => {
+    expect(heading()).toBe('¡Hola, Chef!');
+    // Deslizar mueve el foco por los controles; el pulgar arriba activa el que está marcado.
+    for (let i = 0; i < 10 && document.activeElement?.textContent !== 'Continuar'; i++) {
+      await act(async () => void commandBus.emit({ type: 'next' }, 'gesture'));
+    }
+    expect(document.activeElement?.textContent).toBe('Continuar');
+    await act(async () => void commandBus.emit({ type: 'confirm' }, 'gesture'));
+    expect(heading()).toBe('Prueba con la voz');
+
+    await act(async () => void commandBus.emit({ type: 'back' }, 'gesture'));
+    expect(heading()).toBe('¡Hola, Chef!');
   });
 
   it('la primera pantalla da la bienvenida y explica el uso de micrófono y cámara (HU-36, RNF-11)', () => {

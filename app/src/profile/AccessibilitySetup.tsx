@@ -4,7 +4,8 @@
 // «letra más grande» o «alto contraste»; con gestos se recorren las opciones (RF-24).
 
 import { useEffect, useState } from 'react';
-import { useProfile } from '../core/services';
+import { useCommands } from '../core/commandBus';
+import { output, useProfile } from '../core/services';
 import { Button } from '../ui';
 import { useFocusNavigation } from '../ui/useFocusNavigation';
 import {
@@ -33,6 +34,8 @@ const VOICE_HINTS = [
   'Desliza para recorrer las opciones y marca con el pulgar arriba.',
 ];
 
+const HELP_HINT = 'Si necesitas ayuda, di «chef, ayuda».';
+
 export interface AccessibilitySetupProps {
   /** Se llama al terminar la última pantalla o al saltar la configuración. */
   onDone(): void;
@@ -49,7 +52,23 @@ export function AccessibilitySetup({ onDone }: AccessibilitySetupProps) {
     void updateAccessibility(generousDefaults(a));
   }, []);
 
+  // Al empezar se lee la primera pantalla y se avisa cómo pedir ayuda.
+  useEffect(() => {
+    output.announce({
+      text: `Configuración. ${STEPS[0]} ${VOICE_HINTS[0]} ${HELP_HINT}`,
+      short: STEPS[0],
+      kind: 'info',
+    });
+  }, []);
+
   const last = step === STEPS.length - 1;
+
+  // «Continuar» o «sigue» hacen lo mismo que el botón: pasan a la pantalla siguiente o terminan.
+  useCommands(({ command }) => {
+    if (command.type !== 'resume') return;
+    if (last) onDone();
+    else setStep(step + 1);
+  });
 
   return (
     <section className={styles.section} aria-labelledby="configuracion-titulo">

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Channel } from '@chef/shared';
 import { commandBus, useCommands } from '../core/commandBus';
-import { enterScreen } from '../core/commandContext';
+import { enterScreen, updateCommandContext } from '../core/commandContext';
 import { output } from '../core/services';
 import { setChannels, useChannelStore } from '../input/channelStore';
 import { isVoiceSupported, requestMicrophone } from '../input/voice/recognizer';
@@ -14,6 +14,7 @@ import { AccessibilitySetup } from '../profile/AccessibilitySetup';
 import { DietarySetup } from '../profile/DietarySetup';
 import { NameSetup } from '../profile/NameSetup';
 import { Button, Icon, Screen, type IconName } from '../ui';
+import { useFocusNavigation } from '../ui/useFocusNavigation';
 import { markOnboarded } from './onboardingState';
 import styles from './onboarding.module.css';
 import shared from './shared.module.css';
@@ -202,6 +203,12 @@ export function OnboardingScreen() {
   }, []);
 
   useEffect(() => enterScreen('onboarding'), []);
+  // La ayuda («chef, ayuda») dice lo que vale en el paso en que está la persona.
+  useEffect(() => {
+    updateCommandContext({
+      onboardingStep: !named ? 'name' : !fed ? 'diet' : !configured ? 'accessibility' : 'tour',
+    });
+  }, [named, fed, configured]);
   useEffect(() => () => window.clearTimeout(pause.current), []);
 
   // Cada paso corta la lectura del anterior: si se acumulan, el usuario termina hablando encima.
@@ -211,7 +218,30 @@ export function OnboardingScreen() {
     output.announce({ text: `${step.title}. ${step.text}`, kind: 'info' });
   }, [step, configured]);
 
+  // Con siguiente, anterior y pulgar arriba se recorren «Continuar» y «Saltar», como en las demás
+  // pantallas. Antes de configurar mandan los pasos de nombre, alergias y accesibilidad, y el
+  // «siguiente» que se practica en su canal avanza el recorrido en vez de mover el foco.
+  useFocusNavigation(
+    (command, channel) =>
+      !configured || (command.type === 'next' && channel === step.channel && !practiced),
+  );
+
   useCommands(({ command, channel }) => {
+    // «Volver» (✌️ o voz) retrocede un paso del recorrido.
+    if (command.type === 'back' && configured) {
+      if (index > 0) {
+        window.clearTimeout(pause.current);
+        setPracticed(false);
+        setIndex(index - 1);
+      }
+      return;
+    }
+    // «Continuar» por voz hace lo mismo que el botón del pie, también en los pasos de práctica.
+    if (command.type === 'resume' && configured) {
+      if (isLast) finish();
+      else advance();
+      return;
+    }
     if (command.type !== 'next' || channel !== step.channel || practiced) return;
     setPracticed(true);
     output.cue('success');

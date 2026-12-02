@@ -128,7 +128,11 @@ describe('useFocusNavigation (RF-14, RNF-12)', () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenLastCalledWith({ block: 'center' });
     expect(document.activeElement?.hasAttribute('data-nav-focused')).toBe(true);
     expect(container.querySelectorAll('[data-nav-focused]')).toHaveLength(1);
-    expect(announce).toHaveBeenLastCalledWith({ text: 'Ají de gallina', kind: 'info' });
+    expect(announce).toHaveBeenLastCalledWith({
+      text: 'Ají de gallina',
+      kind: 'info',
+      interrupt: true,
+    });
   });
 
   it('confirm hace clic en el control enfocado', async () => {
@@ -144,9 +148,17 @@ describe('useFocusNavigation (RF-14, RNF-12)', () => {
     for (let i = 0; i < 4; i++) await send({ type: 'next' });
     await send({ type: 'confirm' });
     expect(onToggle).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenLastCalledWith({ text: 'Sin gluten: activado', kind: 'info' });
+    expect(announce).toHaveBeenLastCalledWith({
+      text: 'Sin gluten: activado',
+      kind: 'info',
+      interrupt: true,
+    });
     await send({ type: 'confirm' });
-    expect(announce).toHaveBeenLastCalledWith({ text: 'Sin gluten: desactivado', kind: 'info' });
+    expect(announce).toHaveBeenLastCalledWith({
+      text: 'Sin gluten: desactivado',
+      kind: 'info',
+      interrupt: true,
+    });
   });
 
   it('confirm sin un control enfocado no hace nada', async () => {
@@ -163,6 +175,7 @@ describe('useFocusNavigation (RF-14, RNF-12)', () => {
     expect(announce).toHaveBeenLastCalledWith({
       text: 'Confirmo, usar igual. Para continuar di «confirmo»',
       kind: 'info',
+      interrupt: true,
     });
     for (const channel of ['gesture', 'touch', 'keyboard'] as const) {
       await send({ type: 'confirm' }, channel);
@@ -171,6 +184,7 @@ describe('useFocusNavigation (RF-14, RNF-12)', () => {
     expect(announce).toHaveBeenLastCalledWith({
       text: 'Para continuar di «confirmo»',
       kind: 'info',
+      interrupt: true,
     });
   });
 

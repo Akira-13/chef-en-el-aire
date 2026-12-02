@@ -128,4 +128,6 @@ export interface CommandContext {
   alertActive: boolean;
   /** Nombres de las sugerencias del Inicio, en orden, para que la intención resuelva "la de pollo". */
   suggestions?: string[];
+  /** Paso de la bienvenida en curso, para que la ayuda diga lo que vale en él. */
+  onboardingStep?: 'name' | 'diet' | 'accessibility' | 'tour';
 }
