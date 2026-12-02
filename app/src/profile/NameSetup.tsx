@@ -53,7 +53,7 @@ export function NameSetup({ onDone }: NameSetupProps) {
 
   useEffect(() => {
     output.announce({
-      text: 'Bienvenida. ¿Cómo te llamas? Escribe tu nombre o di «me llamo» y tu nombre.',
+      text: 'Bienvenida. ¿Cómo te llamas? Escribe tu nombre o di «me llamo» y tu nombre. Si necesitas ayuda, di «chef, ayuda».',
       short: '¿Cómo te llamas?',
       kind: 'info',
     });

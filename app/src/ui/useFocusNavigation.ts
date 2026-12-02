@@ -5,6 +5,7 @@
 // propia navegación).
 
 import { useEffect, useRef } from 'react';
+import type { Command } from '@chef/shared';
 import { useCommands } from '../core/commandBus';
 import { output } from '../core/services';
 
@@ -91,7 +92,11 @@ function isTextField(element: HTMLElement): boolean {
   );
 }
 
-export function useFocusNavigation(): void {
+/**
+ * `ignore` deja pasar un comando sin tocar el foco: el recorrido de bienvenida lo usa para que el
+ * «siguiente» que se practica no mueva también el foco, y para no duplicar el de sus pasos previos.
+ */
+export function useFocusNavigation(ignore?: (command: Command, channel: string) => boolean): void {
   const marked = useRef<HTMLElement | null>(null);
 
   function unmark() {
@@ -155,11 +160,15 @@ export function useFocusNavigation(): void {
     if (channel === 'voice' && root.querySelector(VOICE_ONLY)) return;
     if (isTextField(active)) return;
 
+    // El estado se lee antes del clic: un casillero controlado por React puede volver a su valor
+    // anterior justo después del clic, hasta que la pantalla pinta el nuevo, y se anunciaría al revés.
+    const toggle = isToggle(active);
+    const wasOn = toggle ? toggleState(active) : false;
     active.click();
-    if (isToggle(active)) {
-      const wasOn = active.tagName === 'INPUT' ? null : toggleState(active);
-      // Los casilleros nativos ya cambiaron; en los demás, el atributo se actualiza al pintar.
-      const isOn = wasOn === null ? toggleState(active) : !wasOn;
+    if (toggle) {
+      // Un radio ya marcado sigue marcado; los demás cambian de estado.
+      const isRadio = active.tagName === 'INPUT' && (active as HTMLInputElement).type === 'radio';
+      const isOn = isRadio ? true : !wasOn;
       output.announce({
         text: `${accessibleName(active)}: ${isOn ? 'activado' : 'desactivado'}`,
         kind: 'info',
@@ -168,6 +177,7 @@ export function useFocusNavigation(): void {
   }
 
   useCommands(({ command, channel }) => {
+    if (ignore?.(command, channel)) return;
     if (command.type === 'next') move(1);
     else if (command.type === 'previous') move(-1);
     else if (command.type === 'confirm') confirm(channel);

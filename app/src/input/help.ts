@@ -48,7 +48,7 @@ export const GESTURE_SCREENS: ScreenId[] = [
 ];
 
 // Pantallas con navegación por foco: deslizar o decir "siguiente" y "anterior" mueve el foco.
-const FOCUS_SCREENS: ScreenId[] = ['home', 'recipe', 'profile'];
+const FOCUS_SCREENS: ScreenId[] = ['home', 'recipe', 'profile', 'onboarding'];
 
 // Pantallas donde corre el reconocimiento de voz. Es la única lista: `InputLayer` enciende el
 // micrófono con ella y la ayuda contextual solo ofrece comandos de voz donde está encendido, para
@@ -123,8 +123,25 @@ const VOICE_BY_SCREEN: Record<ScreenId, CommandType[]> = {
     'whereAmI',
     'openCommunity',
   ],
-  onboarding: ['next', 'previous', 'confirm', 'cancel', 'setName', 'allergy', 'setPreference'],
+  onboarding: [
+    'next',
+    'previous',
+    'confirm',
+    'resume',
+    'cancel',
+    'setName',
+    'allergy',
+    'setPreference',
+  ],
   community: ['next', 'previous', 'whereAmI', 'applaud', 'comment', 'back', 'goHome'],
+};
+
+// Lo que vale en cada paso de la bienvenida: sin él, la ayuda mezclaría los comandos de todos.
+const ONBOARDING_VOICE: Record<NonNullable<CommandContext['onboardingStep']>, CommandType[]> = {
+  name: ['setName', 'confirm', 'next', 'previous'],
+  diet: ['allergy', 'next', 'previous', 'confirm', 'resume'],
+  accessibility: ['setPreference', 'next', 'previous', 'confirm'],
+  tour: ['next', 'previous', 'confirm', 'resume', 'back'],
 };
 
 export function voiceAllowed(prefs: Pick<HelpPrefs, 'activeInputs' | 'voiceDisabled'>): boolean {
@@ -138,7 +155,11 @@ function voiceHere(screen: ScreenId, prefs: Pick<HelpPrefs, 'activeInputs' | 'vo
 
 /** Comandos de voz que valen ahora, con los del contexto (temporizadores, alerta) y `help`. */
 export function voiceCommands(ctx: CommandContext, prefs: HelpPrefs): CommandType[] {
-  const commands = [...VOICE_BY_SCREEN[ctx.screen]];
+  const commands = [
+    ...((ctx.screen === 'onboarding' && ctx.onboardingStep
+      ? ONBOARDING_VOICE[ctx.onboardingStep]
+      : undefined) ?? VOICE_BY_SCREEN[ctx.screen]),
+  ];
   if (ctx.screen === 'cooking') {
     if (ctx.alertActive) commands.unshift('dismissAlert');
     if (ctx.stepHasTimer) commands.push('startTimer');

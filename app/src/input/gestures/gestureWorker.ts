@@ -27,8 +27,13 @@ console.error = (...args: unknown[]) => {
 // caso usa `self.import` si está definido. El cargador ES deja `ModuleFactory` en globalThis, pero
 // MediaPipe lo borra al usarlo y un `import()` repetido no vuelve a ejecutar el módulo: si la GPU
 // falla y se intenta con la CPU, no habría `ModuleFactory`. Por eso se toma del export cada vez.
+// El `import()` va dentro de un `Function` para que el servidor de desarrollo de Vite no lo
+// reescriba con `?import`: el wasm está en `public/` y Vite se niega a servirlo así.
+const importModule = new Function('url', 'return import(url)') as (
+  url: string,
+) => Promise<{ default: unknown }>;
 scope.import = async (url) => {
-  const loader = (await import(/* @vite-ignore */ url)) as { default: unknown };
+  const loader = await importModule(url);
   scope.ModuleFactory = loader.default;
 };
 

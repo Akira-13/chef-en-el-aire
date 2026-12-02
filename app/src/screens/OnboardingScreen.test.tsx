@@ -340,6 +340,20 @@ describe('OnboardingScreen (HU-36)', () => {
     expect(text).toContain('dos dedos en V');
   });
 
+  it('los gestos recorren y activan «Continuar» y la V retrocede un paso', async () => {
+    expect(heading()).toBe('¡Hola, Chef!');
+    // Deslizar mueve el foco por los controles; el pulgar arriba activa el que está marcado.
+    for (let i = 0; i < 10 && document.activeElement?.textContent !== 'Continuar'; i++) {
+      await act(async () => void commandBus.emit({ type: 'next' }, 'gesture'));
+    }
+    expect(document.activeElement?.textContent).toBe('Continuar');
+    await act(async () => void commandBus.emit({ type: 'confirm' }, 'gesture'));
+    expect(heading()).toBe('Prueba con la voz');
+
+    await act(async () => void commandBus.emit({ type: 'back' }, 'gesture'));
+    expect(heading()).toBe('¡Hola, Chef!');
+  });
+
   it('la primera pantalla da la bienvenida y explica el uso de micrófono y cámara (HU-36, RNF-11)', () => {
     expect(heading()).toBe('¡Hola, Chef!');
     expect(container.textContent).toContain('Micrófono');
