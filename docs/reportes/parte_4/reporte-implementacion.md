@@ -4,6 +4,8 @@
 
 Continúa el [reporte de la parte 3](../parte_3/reporte-implementacion.md). Presenta lo que se agregó después: la **Comunidad asíncrona** (RF-33 a RF-37, RNF-09), el **perfil ampliado** con la emoción inferida (RF-41, RF-42) y los cambios de las demás partes. Sigue el mismo formato: por cada historia ([07](../../07-historias-usuario.md)) se indican los criterios cubiertos, los enlaces al código y a sus pruebas, y las capturas. Los requerimientos están en [05](../../05-requerimientos.md) y su estado en la [matriz de trazabilidad](../../10-matriz-trazabilidad.md).
 
+> **Documentos de cierre:** [reporte final del proyecto](reporte-proyecto.pdf) ([fuente Typst](reporte-proyecto.typ)), [presentación](presentacion.pdf) ([fuente](presentacion.typ)) y [reporte personal](reporte-personal-aaron.pdf) ([fuente](reporte-personal-aaron.typ)).
+>
 > **Corte:** 01/12/2026, rama `main` en el commit `a71ef37` más los cambios de la rama `aaron`.
 
 ## 1. Resumen
