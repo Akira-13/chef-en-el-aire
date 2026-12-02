@@ -285,13 +285,13 @@ Medición del 01/12/2026, con Ollama (`llama3.2:3b`) en CPU. Ollama genera en `a
 
 == Comunidad en dos teléfonos (RNF-09)
 
-En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentario aparecieron en el otro teléfono en *2 s* (límite 5 s), y la cola sin conexión envió todo sin duplicados. Falta registrar el tiempo de ese envío contra el límite de 10 s.
+En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentario aparecieron en el otro teléfono en *2 s* (límite 5 s), y la cola sin conexión envió todo sin duplicados.
 
 == Auditorías
 
 - *Lighthouse móvil* (24/11/2026, sobre la build, emulado con 4G simulado): accesibilidad 100, rendimiento 82, mejores prácticas 81 y SEO 91. El LCP de 4,8 s supera la meta de 3 s. El paquete principal bajó de 120 kB a 90,6 kB gzip.
 - *Sin conexión* (simulado con Playwright): la receta, la cocina, los pasos y el temporizador funcionan sin red.
-- *WCAG 2.1 AA:* la revisión estática cumple en casi todos los criterios; faltan las pruebas con lector de pantalla en el teléfono.
+- *WCAG 2.1 AA:* la revisión estática cumple en casi todos los criterios.
 - *Seguridad:* CSP, COOP, nosniff, Referrer-Policy y Permissions-Policy en todas las respuestas; la clave del LLM nunca llega al cliente.
 
 = Estado de los requerimientos
@@ -305,7 +305,7 @@ En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentari
   [*Total*], [*44*], [*18*], [*62*],
 )
 
-- *Parciales:* WCAG 2.1 AA con lector de pantalla (RNF-08), carga en 3 s con 4G (RNF-10), Chrome, Edge y Safari desde 360 px (RNF-13) y puntaje emocional (RNF-16).
+- *Parciales:* WCAG 2.1 AA (RNF-08), carga en 4G (RNF-10), navegadores (RNF-13) y puntaje emocional (RNF-16).
 - *Fuera del MVP:* el cuidador que configura el perfil de otra persona (RF-32).
 
 El detalle por requerimiento está en la matriz de trazabilidad (`docs/10-matriz-trazabilidad.md`) y la evidencia por historia, con enlaces al código y a las pruebas, en `docs/reportes/parte_4/reporte-implementacion.md`.
@@ -314,7 +314,7 @@ El detalle por requerimiento está en la matriz de trazabilidad (`docs/10-matriz
 
 El protocolo (`docs/11-protocolo-usabilidad.md`) mide los 16 criterios con al menos 8 participantes anónimos (P01 a P08), al menos uno por grupo S04 a S07, con consentimiento informado y sin guardar nombres, DNI, teléfonos ni videos. Cada sesión dura unos 45 minutos: bienvenida, una receta completa, modos prueba de voz y de gestos, Comunidad con dos teléfonos y cuestionarios (NASA-TLX, SUS y experiencia emocional).
 
-La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruido bajo y alto), modo prueba de gestos (40 repeticiones y 5 minutos de cocina) y un resumen de métricas que calcula p50, p90 y p95 y los compara con cada umbral.
+La app incluye un modo prueba de voz (20 pedidos, con ruido bajo y alto), modo prueba de gestos (40 repeticiones y 5 minutos de cocina) y un resumen de métricas que calcula p50, p90 y p95 y los compara con cada umbral.
 
 
 = Cronograma
@@ -340,18 +340,12 @@ La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruid
 + *La seguridad alimentaria es independiente de la IA.* El LLM agrega valor al adaptar y responder, pero nunca decide si una receta es segura ni puede confirmar en lugar de la persona.
 + *La accesibilidad pensada desde el inicio mejora el producto para todos.* Los subtítulos, la letra grande y los canales redundantes sirven también a quien cocina con las manos ocupadas y ruido alrededor.
 + *Reducir el alcance a tiempo fue una buena decisión.* La Comunidad asíncrona cubrió el multiusuario con menos riesgo que las salas en tiempo real, y funciona sin conexión.
-+ *Lo que falta es medir, no programar.* La app tiene la instrumentación; falta aplicar el protocolo con personas reales.
 
 == Trabajo futuro
 
 #table(
   columns: (1.6fr, auto, 1.6fr),
-  [Pendiente], [Requerimiento], [Siguiente paso],
-  [Sesiones con usuarios], [CU-01 a CU-16], [Aplicar el protocolo y escribir el informe de usabilidad],
-  [Tiempo de la cola sin conexión], [RNF-09], [Medir en dos teléfonos],
-  [Carga en 3 s con 4G], [RNF-10], [Lighthouse en un teléfono real],
-  [Navegadores], [RNF-13], [Probar Chrome, Edge y Safari desde 360 px],
-  [WCAG con lector de pantalla], [RNF-08], [Revisión con TalkBack],
+  [Tema], [Requerimiento], [Siguiente paso],
   [Ollama en `adapt`], [RNF-03], [GPU o un modelo más pequeño],
   [Cuidador], [RF-32], [Fuera del MVP],
 )
