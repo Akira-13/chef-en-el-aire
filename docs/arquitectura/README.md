@@ -145,7 +145,7 @@ flowchart LR
 - `ValidadorDeAlergenos` corre **después** del LLM y no depende de él: compara cada ingrediente con los alérgenos del perfil y de los comensales (RF-07, RNF-06).
 - **Rutas:** `POST /api/assistant/adapt`, `/ask`, `/explain` e `/intent`. Si ningún proveedor responde, devuelven `503` con `{ "status": "unavailable" }`.
 - **Tiempos límite:** 8 s por intento con el proveedor remoto, 15 s con Ollama (`tiempos_limite_ms` en `server/llm.config.json`) y 3,5 s en `/intent`.
-- **`/intent`:** traduce una frase libre a un comando de la pantalla. `parseIntent` aplica 3 capas de validación: que sea un `Command` válido, que su tipo esté en `allowed` y que no sea `confirm`, que desbloquearía un alérgeno. La ruta existe y se prueba con `curl`, pero el cliente de la app (`assistantClient.intent`) aún no la invoca.
+- **`/intent`:** traduce una frase libre a un comando de la pantalla. `parseIntent` aplica 3 capas de validación: que sea un `Command` válido, que su tipo esté en `allowed` y que no sea `confirm`, que desbloquearía un alérgeno. La voz de la app la consulta como último recurso cuando ninguna regla local reconoce la frase y hay conexión (`app/src/input/voice/intent.ts`); sin respuesta útil recurre a la pregunta libre o a «No entendí». También se prueba directamente con `curl`.
 
 ### PWA · Modo cocina
 
