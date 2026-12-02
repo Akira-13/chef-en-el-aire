@@ -41,6 +41,8 @@ cloudflared tunnel --url http://localhost:3000
 
 `npm run demo` sirve la API y la PWA desde un solo origen en el puerto **3000** (el servidor de desarrollo usa el 3001). Por eso un solo túnel basta.
 
+La cámara de gestos corre en el Inicio, la Receta, la cocina, la celebración, la bienvenida y la Comunidad, así que, con los gestos activos, Chrome pide el permiso de la cámara desde el Inicio y no solo al cocinar.
+
 Para desarrollar con recarga en caliente desde el teléfono, deja `npm run dev` corriendo y abre el túnel a `http://localhost:5173`.
 
 ## Configuración del asistente
@@ -116,7 +118,7 @@ curl -X POST localhost:3001/api/assistant/explain -H 'Content-Type: application/
   -d '{"recipeId":"REC-008","stepNumber":4,"skillLevel":"novato","constraints":{"allergies":["mani"],"dinerRestrictions":[],"diet":"omnivora"}}'
 ```
 
-Traducir una frase libre a un comando de la pantalla (`/intent`). Es el último recurso cuando ninguna regla local reconoce lo que dijo la persona. `allowed` lista los comandos válidos en esa pantalla y `suggestions`, opcional, los nombres de las 3 sugerencias del Inicio para resolver "la de pollo". Responde `{"status":"ok","command":{"type":"openProfile"}}`; si la frase no corresponde a ninguna acción permitida, `{"status":"none"}`; y si ningún proveedor responde en 3,5 s, `503` con `{"status":"unavailable"}`. `confirm` nunca sale de esta ruta, porque desbloquearía un alérgeno:
+Traducir una frase libre a un comando de la pantalla (`/intent`). Es una ruta del servidor pensada como último recurso cuando ninguna regla local reconoce lo que dijo la persona; se prueba con `curl`, pero el cliente de la app (`assistantClient.intent`) todavía no la invoca, así que la voz de la app aún no la usa. `allowed` lista los comandos válidos en esa pantalla y `suggestions`, opcional, los nombres de las 3 sugerencias del Inicio para resolver "la de pollo". Responde `{"status":"ok","command":{"type":"openProfile"}}`; si la frase no corresponde a ninguna acción permitida, `{"status":"none"}`; y si ningún proveedor responde en 3,5 s, `503` con `{"status":"unavailable"}`. `confirm` nunca sale de esta ruta, porque desbloquearía un alérgeno:
 
 ```bash
 curl -X POST localhost:3001/api/assistant/intent -H 'Content-Type: application/json' \
@@ -159,13 +161,17 @@ Todas las respuestas del servidor (la API y, con `npm run demo`, también la PWA
 
 Si agregas un recurso de otro origen (una fuente, un script, una API), la política lo bloquea: súmalo a la lista de `securityHeaders.ts` y de `vercel.json`. Las violaciones aparecen en la consola del navegador como `Refused to …`. Comprueba las cabeceras con `curl -I localhost:3000/` tras `npm run demo`.
 
+## Despliegue en Vercel
+
+`vercel.json` define dos servicios: `app` (la PWA, con Vite) y `server` (la API, con Express y entrada `src/index.ts`), y reescribe `/api/*` hacia el servidor y el resto hacia la PWA. Ahí también están las cabeceras de seguridad de la sección anterior.
+
 ## Medir la latencia del asistente
 
 ```bash
 npm run measure:llm -w @chef/server
 ```
 
-El script manda 20 preguntas a `/api/assistant/ask`, 5 adaptaciones a `/api/assistant/adapt` y 20 frases a `/api/assistant/intent`, primero con el proveedor remoto (si hay `DEEPSEEK_API_KEY`) y luego con Ollama (si responde en `OLLAMA_URL`). En cada pasada usa solo ese proveedor, sin respaldo. Imprime p50, p90 y máximo, y compara el p90 con el umbral: 8 s para el remoto y 15 s para Ollama; en `intent`, que es el último recurso, 3 s para el remoto y 3,5 s para Ollama.
+El script manda 20 preguntas a `/api/assistant/ask`, 5 adaptaciones a `/api/assistant/adapt` y 20 frases a `/api/assistant/intent`, primero con el proveedor remoto (si hay `DEEPSEEK_API_KEY`) y luego con Ollama (si responde en `OLLAMA_URL`). En cada pasada usa solo ese proveedor, sin respaldo. Imprime p50, p90 y máximo, y compara el p90 con el umbral: 8 s para el remoto y 15 s para Ollama; en `intent`, pensado como último recurso, 3 s para el remoto y 3,5 s para Ollama.
 
 - **Llama a un servicio externo de pago:** cada ejecución consume 45 pedidos a DeepSeek, que pueden costar dinero. Ejecútalo a mano y solo cuando lo necesites.
 - **No forma parte de `npm run check`.**
