@@ -2,10 +2,9 @@
 // cocina (RF-03, RF-05, RF-06). Si la receta tiene un alérgeno del perfil o de un comensal, no
 // se puede empezar sin una confirmación explícita (RF-07, CA-06.2).
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ALLERGEN_LABELS, findAllergens, type AllergenFinding } from '@chef/shared';
-import { AdaptationPanel } from '../assistant/AdaptationPanel';
 import { clearCookingSession, useCookingSession } from '../cooking/session';
 import { MAX_SERVINGS, MIN_SERVINGS, clampServings, useServings } from '../cooking/servings';
 import { useCommands } from '../core/commandBus';
@@ -17,8 +16,14 @@ import { SubstitutionHints } from '../personalization/SubstitutionHints';
 import { useVoiceSubstitution } from '../personalization/useVoiceSubstitution';
 import { Button, Chip, Icon, IconButton, Screen, type IconName } from '../ui';
 import { DIFFICULTY_LABELS, recipeIcon } from '../ui/labels';
+import { useFocusNavigation } from '../ui/useFocusNavigation';
 import styles from './recipe.module.css';
 import shared from './shared.module.css';
+
+// El panel del asistente no se necesita para pintar la receta: se descarga aparte (RNF-10).
+const AdaptationPanel = lazy(() =>
+  import('../assistant/AdaptationPanel').then((module) => ({ default: module.AdaptationPanel })),
+);
 
 const STATUS_LABELS: Record<IngredientStatus, string> = {
   have: 'Tengo',
@@ -81,6 +86,8 @@ export function RecipeScreen() {
   const session = useCookingSession();
   const [riskAccepted, setRiskAccepted] = useState(false);
   useVoiceSubstitution(recipe);
+  // `siguiente`, `anterior` y `confirmo` recorren y activan los controles de la receta (RF-14).
+  useFocusNavigation();
 
   // Cambia las porciones desde el control o por voz; el anuncio lo oyen también quienes no ven la pantalla.
   function changeServings(requested: number) {
@@ -107,8 +114,17 @@ export function RecipeScreen() {
     }
   }, [warningText]);
 
-  // Por voz solo vale decir "confirmo": un gesto genérico no alcanza (CA-06.2).
+  // Por voz solo vale decir "confirmo": un gesto genérico no alcanza (CA-06.2). "Empieza a
+  // cocinar" respeta el mismo bloqueo: no abre la cocina con un alérgeno sin confirmar.
   useCommands(({ command, channel }) => {
+    if (command.type === 'startCooking' && recipe) {
+      if (blocked) {
+        output.announce({
+          text: 'Antes de cocinar confirma el alérgeno: di «confirmo».',
+          kind: 'info',
+        });
+      } else navigate(`/cocinar/${recipe.id}`);
+    }
     if (blocked && command.type === 'confirm' && channel === 'voice') setRiskAccepted(true);
     if (command.type === 'setServings') changeServings(command.servings);
   });
@@ -135,7 +151,13 @@ export function RecipeScreen() {
       fixed
       footer={
         blocked ? (
-          <Button variant="secondary" size="lg" block onClick={() => setRiskAccepted(true)}>
+          <Button
+            variant="secondary"
+            size="lg"
+            block
+            data-nav-confirm="voice-only"
+            onClick={() => setRiskAccepted(true)}
+          >
             Confirmo, cocinar igual
           </Button>
         ) : (
@@ -214,7 +236,15 @@ export function RecipeScreen() {
         </section>
       )}
 
-      <AdaptationPanel recipe={recipe} servings={recipe.servings} />
+      <Suspense
+        fallback={
+          <p role="status" className={shared.loading}>
+            Cargando…
+          </p>
+        }
+      >
+        <AdaptationPanel recipe={recipe} servings={recipe.servings} />
+      </Suspense>
 
       <div className={styles.ingredientsHeader}>
         <h2 className={shared.sectionTitle}>Ingredientes</h2>

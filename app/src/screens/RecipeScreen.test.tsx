@@ -37,7 +37,9 @@ vi.mock('../core/recipes', () => ({
   useRecipe: () => ({ status: 'ready', recipe, isAdapted: false }),
   setAdaptedRecipe: vi.fn(),
 }));
-vi.mock('../assistant/AdaptationPanel', () => ({ AdaptationPanel: () => null }));
+vi.mock('../assistant/AdaptationPanel', () => ({
+  AdaptationPanel: () => <section aria-label="Adaptar con IA" />,
+}));
 vi.mock('../personalization/SubstitutionHints', () => ({ SubstitutionHints: () => null }));
 vi.mock('../personalization/useVoiceSubstitution', () => ({ useVoiceSubstitution: () => {} }));
 
@@ -55,6 +57,7 @@ async function mount(profile: Profile) {
       <MemoryRouter initialEntries={['/receta/REC-001']}>
         <Routes>
           <Route path="/receta/:recipeId" element={<RecipeScreen />} />
+          <Route path="/cocinar/:recipeId" element={<p>En la cocina</p>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -105,5 +108,41 @@ describe('RecipeScreen', () => {
     expect(button('Confirmo, cocinar igual')).toBeDefined();
     await act(async () => void commandBus.emit({ type: 'confirm' }, 'voice'));
     expect(button('Empezar a cocinar')).toBeDefined();
+  });
+
+  it('"empieza a cocinar" abre la cocina cuando no hay bloqueo (RF-14)', async () => {
+    await mount(clean);
+    await act(async () => void commandBus.emit({ type: 'startCooking' }, 'voice'));
+    expect(container.textContent).toContain('En la cocina');
+  });
+
+  it('"empieza a cocinar" con un alérgeno sin confirmar no abre y lo dice (CA-06.2)', async () => {
+    await mount(allergic);
+    await act(async () => void commandBus.emit({ type: 'startCooking' }, 'gesture'));
+    expect(container.textContent).not.toContain('En la cocina');
+    expect(mocks.announce).toHaveBeenCalledWith({
+      text: 'Antes de cocinar confirma el alérgeno: di «confirmo».',
+      kind: 'info',
+    });
+  });
+
+  it('el pulgar arriba sobre "Confirmo, cocinar igual" no desbloquea; "confirmo" por voz sí (CA-06.2)', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await mount(allergic);
+    const confirmButton = button('Confirmo, cocinar igual')!;
+    expect(confirmButton.getAttribute('data-nav-confirm')).toBe('voice-only');
+    // Anterior desde el inicio cae en el último control: el botón del pie.
+    await act(async () => void commandBus.emit({ type: 'previous' }, 'gesture'));
+    expect(document.activeElement).toBe(confirmButton);
+    await act(async () => void commandBus.emit({ type: 'confirm' }, 'gesture'));
+    expect(button('Confirmo, cocinar igual')).toBeDefined();
+    await act(async () => void commandBus.emit({ type: 'confirm' }, 'voice'));
+    expect(button('Empezar a cocinar')).toBeDefined();
+  });
+
+  it('el panel de adaptación se descarga aparte y aparece al terminar (RNF-10)', async () => {
+    await mount(clean);
+    expect(container.querySelector('[aria-label="Adaptar con IA"]')).not.toBeNull();
+    expect(container.querySelector('[role="status"]')?.textContent).not.toBe('Cargando…');
   });
 });
