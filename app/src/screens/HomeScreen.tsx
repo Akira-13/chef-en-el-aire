@@ -12,6 +12,7 @@ import { answerHomeQuestion, searchRecipes, suggestRecipes } from '../personaliz
 import { useInstallPrompt } from '../pwa/install';
 import { Button, IconButton, Pill, Screen } from '../ui';
 import { Icon } from '../ui/icons';
+import { useFocusNavigation } from '../ui/useFocusNavigation';
 import { DIFFICULTY_LABELS, recipeIcon } from '../ui/labels';
 import styles from './home.module.css';
 import shared from './shared.module.css';
@@ -23,7 +24,7 @@ const SUGGESTION_COUNT = 3;
 function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
     <li>
-      <Link to={`/receta/${recipe.id}`} className={styles.recipeCard}>
+      <Link to={`/receta/${recipe.id}`} className={styles.recipeCard} data-nav>
         <span className={styles.recipeIcon}>
           <Icon name={recipeIcon(recipe.id)} size={28} />
         </span>
@@ -49,6 +50,8 @@ export function HomeScreen() {
   const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
 
   useEffect(() => enterScreen('home'), []);
+  // `siguiente`, `anterior` y `confirmo` recorren y activan las tarjetas y los enlaces (RF-14).
+  useFocusNavigation();
 
   const searching = query.trim().length > 0;
   const inTime = maxMinutes
@@ -64,10 +67,37 @@ export function HomeScreen() {
     maxMinutes !== null &&
     suggestion.recipes.length < SUGGESTION_COUNT;
   const inProgress = recipes.find((recipe) => recipe.id === inProgressId);
+  // Las recetas que se ven ahora, en el orden de la pantalla: a ellas apunta "abre la segunda".
+  const visible = searching && !noResults ? results : suggestion.recipes;
+
+  // "Abre la segunda" elige por posición; "abre el ají de gallina" busca por nombre. Si el nombre
+  // coincide con varias recetas se muestran y se dice cuántas son, sin adivinar cuál (RF-14).
+  function openRecipe(name?: string, position?: number) {
+    if (position !== undefined) {
+      const recipe = visible[position - 1];
+      if (recipe) navigate(`/receta/${recipe.id}`);
+      else output.announce({ text: `No hay una sugerencia número ${position}.`, kind: 'info' });
+      return;
+    }
+    if (!name) return;
+    const matches = searchRecipes(recipes, name);
+    const [only] = matches;
+    if (matches.length === 1 && only) navigate(`/receta/${only.id}`);
+    else if (matches.length === 0)
+      output.announce({ text: 'No encontré esa receta.', kind: 'info' });
+    else {
+      setQuery(name);
+      output.announce({
+        text: `Encontré ${matches.length} recetas: ${matches.map((recipe) => recipe.name).join(', ')}. ¿Cuál abro?`,
+        kind: 'info',
+      });
+    }
+  }
 
   // RF-02: la búsqueda también funciona por voz. Las preguntas se contestan con la despensa y
   // muestran las recetas sugeridas, que son las que nombra la respuesta.
   useCommands(({ command }) => {
+    if (command.type === 'openRecipe') openRecipe(command.name, command.position);
     if (command.type === 'search') setQuery(command.query);
     if (command.type === 'ask') {
       const answer = answerHomeQuestion(command.question, suggestion.recipes, profile);
@@ -139,7 +169,7 @@ export function HomeScreen() {
           <h2 className={shared.sectionTitle}>Sigue cocinando</h2>
           <ul className={styles.list}>
             <li>
-              <Link to={`/cocinar/${inProgress.id}`} className={styles.recipeCard}>
+              <Link to={`/cocinar/${inProgress.id}`} className={styles.recipeCard} data-nav>
                 <span className={styles.recipeIcon}>
                   <Icon name={recipeIcon(inProgress.id)} size={28} />
                 </span>
@@ -181,7 +211,7 @@ export function HomeScreen() {
       )}
       {noResults && <p role="status">No encontré recetas para “{query}”. Quizá te sirva:</p>}
       <ul className={styles.list}>
-        {(searching && !noResults ? results : suggestion.recipes).map((recipe) => (
+        {visible.map((recipe) => (
           <RecipeCard key={recipe.id} recipe={recipe} />
         ))}
       </ul>
