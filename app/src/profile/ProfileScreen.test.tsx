@@ -526,4 +526,34 @@ describe('Perfil por voz y gestos', () => {
     expect(button('Sí, borrar mis datos')).toBeUndefined();
     expect(profileService.getProfile().id).toBe('USR-003');
   });
+
+  it('«borra mis datos» abre la pregunta y solo «confirmo» borra (RNF-11)', async () => {
+    await profileService.selectProfile('USR-003');
+    await render(<ProfileScreen />);
+    await emit({ type: 'profileData', action: 'erase' });
+    expect(button('Sí, borrar mis datos')).toBeDefined();
+    expect(profileService.getProfile().id).toBe('USR-003');
+    await emit({ type: 'confirm' }, 'voice');
+    expect(profileService.getProfile().id).toBe('USR-002');
+  });
+
+  it('«exporta mis datos» descarga en 1 paso (CA-25.3)', async () => {
+    const createObjectURL = vi.fn(() => 'blob:perfil');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await render(<ProfileScreen />);
+    await emit({ type: 'profileData', action: 'export' });
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    clickSpy.mockRestore();
+  });
+
+  it('«olvida que me gusta…» borra ese dato aprendido (CA-25.2)', async () => {
+    await profileService.update((p) => ({
+      ...p,
+      learned: { ...p.learned, likes: ['picante', 'arroz chaufa'] },
+    }));
+    await render(<ProfileScreen />);
+    await emit({ type: 'forget', item: 'me gusta el picante' });
+    expect(profileService.getProfile().learned.likes).toEqual(['arroz chaufa']);
+  });
 });

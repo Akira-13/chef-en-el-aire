@@ -2,6 +2,7 @@
 // forma de borrarlo. Borrar un dato aprendido nunca toca lo explícito.
 
 import type { AcceptedSubstitution, Feeling, LearnedOrigin, Profile } from '@chef/shared';
+import { tokens } from '../personalization/text';
 
 // Claves estables de cada dato aprendido; se guardan en `learned.origins`.
 export const learnedKey = {
@@ -145,4 +146,46 @@ export function forgetLearned(profile: Profile, key: string): Profile {
     emotional:
       key === learnedKey.lastFeeling() ? { ...emotional, lastFeeling: undefined } : emotional,
   };
+}
+
+// Palabras que no distinguen un dato de otro: las de las frases de la lista y las de quien habla.
+const GENERIC_WORDS = new Set(
+  'te me que el la lo los las de del al en un una mi mis tu tus no si gusta prefiere suele cambia por pregunta pide explique dijiste dije estaba estaba ultima vez infer note costo paso dato aprendiste sobre eso'
+    .split(' ')
+    .flatMap((word) => tokens(word)),
+);
+
+function meaningful(text: string): string[] {
+  return tokens(text).filter(
+    (word) => /\d/.test(word) || (word.length >= 3 && !GENERIC_WORDS.has(word)),
+  );
+}
+
+// Dos palabras coinciden si son iguales o comparten la raíz: «nervioso» y «nerviosa».
+const sameWord = (a: string, b: string) =>
+  a === b || (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5));
+
+export type LearnedMatch =
+  | { kind: 'found'; item: LearnedItem }
+  | { kind: 'none' }
+  | { kind: 'ambiguous'; items: LearnedItem[] };
+
+/**
+ * Busca el dato aprendido que nombra una frase dicha («olvida que me gusta el picante»,
+ * CA-25.2). Gana el que comparte más palabras propias. Si dos empatan no se borra ninguno: se
+ * pide que la persona sea más precisa.
+ */
+export function findLearnedItem(items: readonly LearnedItem[], spoken: string): LearnedMatch {
+  const words = meaningful(spoken);
+  const scored = items
+    .map((item) => {
+      const label = meaningful(item.label);
+      return { item, score: words.filter((w) => label.some((l) => sameWord(w, l))).length };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score);
+  const best = scored[0];
+  if (!best) return { kind: 'none' };
+  const tied = scored.filter(({ score }) => score === best.score).map(({ item }) => item);
+  return tied.length > 1 ? { kind: 'ambiguous', items: tied } : { kind: 'found', item: best.item };
 }

@@ -196,6 +196,8 @@ const COMMAND_FIELDS: Partial<Record<CommandType, string>> = {
   setPreference:
     '"key": "fontSize" | "contrast" | "verbosity" | "speech" | "volume", "value": texto',
   setAlias: '"alias": texto',
+  profileData: '"action": "export" | "erase"',
+  forget: '"item": el dato que hay que olvidar',
 };
 
 /**

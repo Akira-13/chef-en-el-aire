@@ -14,7 +14,7 @@ import { output, profileService, useProfile } from '../core/services';
 import { addToPantry } from '../personalization';
 import { Button, Icon, SectionCard } from '../ui';
 import { Choice, type SectionState } from './AccessibilitySettings';
-import { describeLearned, forgetLearned } from './learned';
+import { describeLearned, findLearnedItem, forgetLearned } from './learned';
 import styles from './profile.module.css';
 import {
   DATA_SUMMARY,
@@ -175,6 +175,25 @@ export function LearnedSection({ open, onToggle }: SectionState) {
     output.announce({ text: `Listo, olvidé: ${label}.`, kind: 'info' });
   }
 
+  // «olvida que me gusta el picante» (CA-25.2): borra el dato que nombra la frase. Si no queda
+  // claro cuál es, no borra nada y abre la lista para elegir.
+  useCommands(({ command }) => {
+    if (command.type !== 'forget') return;
+    const match = findLearnedItem(items, command.item);
+    if (match.kind === 'found') {
+      forget(match.item.key, match.item.label);
+      return;
+    }
+    if (!open) onToggle();
+    output.announce({
+      text:
+        match.kind === 'none'
+          ? `No encontré «${command.item}» en lo que aprendí de ti. Te abro la lista.`
+          : `Hay ${match.items.length} datos parecidos: ${match.items.map((i) => i.label).join('; ')}. Dime cuál con más detalle.`,
+      kind: 'info',
+    });
+  });
+
   return (
     <SectionCard
       id="aprendido"
@@ -315,6 +334,13 @@ export function DataControls({ open, onToggle }: SectionState) {
   }
 
   useCommands(({ command, channel }) => {
+    // «exporta mis datos» descarga en 1 paso; «borra mis datos» solo abre la pregunta.
+    if (command.type === 'profileData') {
+      if (!open) onToggle();
+      if (command.action === 'export') exportProfile();
+      else if (!confirming) askToErase();
+      return;
+    }
     if (!confirming) return;
     if (command.type === 'confirm' && channel === 'voice') void erase();
     else if (command.type === 'cancel') {

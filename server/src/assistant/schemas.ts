@@ -208,6 +208,8 @@ const commandVariants = {
     value: text,
   }),
   setAlias: z.object({ type: z.literal('setAlias'), alias: text }),
+  profileData: z.object({ type: z.literal('profileData'), action: z.enum(['export', 'erase']) }),
+  forget: z.object({ type: z.literal('forget'), item: text }),
 } satisfies { [K in CommandType]: z.ZodType<Extract<Command, { type: K }>> };
 
 export const commandSchema = z.union(

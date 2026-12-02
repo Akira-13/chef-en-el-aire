@@ -113,6 +113,8 @@ const VOICE_BY_SCREEN: Record<ScreenId, CommandType[]> = {
     'setName',
     'allergy',
     'setAlias',
+    'profileData',
+    'forget',
     'next',
     'previous',
     'confirm',

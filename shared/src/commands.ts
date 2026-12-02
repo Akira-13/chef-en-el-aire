@@ -52,7 +52,9 @@ export type Command =
   | { type: 'setName'; name: string } // "me llamo Rosa"
   | { type: 'allergy'; action: 'add' | 'remove'; allergen: string } // "soy alérgico al maní", "ya no evito el gluten"
   | { type: 'setPreference'; key: PreferenceKey; value: string } // "letra más grande", "alto contraste", "lectura breve"
-  | { type: 'setAlias'; alias: string }; // "mi alias es cocinera feliz"
+  | { type: 'setAlias'; alias: string } // "mi alias es cocinera feliz"
+  | { type: 'profileData'; action: 'export' | 'erase' } // "exporta mis datos", "borra mis datos" (RNF-11)
+  | { type: 'forget'; item: string }; // "olvida que me gusta el picante" (CA-25.2)
 
 export type CommandType = Command['type'];
 
@@ -108,6 +110,8 @@ export const COMMAND_LABELS: Record<CommandType, string> = {
   allergy: 'soy alérgico a… / ya puedo comer…',
   setPreference: 'letra más grande / alto contraste…',
   setAlias: 'mi alias es…',
+  profileData: 'exporta / borra mis datos',
+  forget: 'olvida que…',
 };
 
 export type ScreenId =
