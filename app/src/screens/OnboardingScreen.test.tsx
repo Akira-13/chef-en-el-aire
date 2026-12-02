@@ -266,14 +266,14 @@ describe('OnboardingScreen: configuración de accesibilidad (CA-22.2)', () => {
     await press('Siguiente');
     expect(container.textContent).toContain('Paso 3 de 3');
     await press('Listo');
-    expect(heading()).toBe('Cocina sin tocar la pantalla');
+    expect(heading()).toBe('¡Hola, Chef!');
   });
 
   it('se puede dejar para después y pasar directo al recorrido', async () => {
     await submitName('Lucía');
     await submitDietary();
     await press('Lo configuro después');
-    expect(heading()).toBe('Cocina sin tocar la pantalla');
+    expect(heading()).toBe('¡Hola, Chef!');
     expect(isOnboarded()).toBe(false);
   });
 });
@@ -324,10 +324,54 @@ describe('OnboardingScreen (HU-36)', () => {
 
     await act(async () => void commandBus.emit({ type: 'next' }, 'gesture'));
     await act(async () => void vi.advanceTimersByTime(1000));
-    expect(heading()).toBe('¡Listo para cocinar!');
+    expect(heading()).toBe('Muévete por cualquier pantalla');
+  });
+
+  it('enseña "siguiente / anterior / confirmo" para moverse por cualquier pantalla y el gesto para volver (RF-14, RNF-12)', async () => {
+    await press('Continuar');
+    await press('Continuar');
+    await press('Continuar');
+    expect(heading()).toBe('Muévete por cualquier pantalla');
+    const text = container.textContent ?? '';
+    expect(text).toContain('«siguiente»');
+    expect(text).toContain('«anterior»');
+    expect(text).toContain('«confirmo»');
+    expect(text).toContain('volver');
+    expect(text).toContain('dos dedos en V');
+  });
+
+  it('la primera pantalla da la bienvenida y explica el uso de micrófono y cámara (HU-36, RNF-11)', () => {
+    expect(heading()).toBe('¡Hola, Chef!');
+    expect(container.textContent).toContain('Micrófono');
+    expect(container.textContent).toContain('Cámara');
+    expect(container.textContent).toContain('nunca sale de tu teléfono');
+  });
+
+  it('el paso del gesto muestra solo los 4 gestos que reconoce la app (RF-20, RF-22)', async () => {
+    await press('Continuar');
+    await press('Continuar');
+    const names = [...container.querySelectorAll('li strong')].map((n) => n.textContent);
+    expect(names).toEqual(['Siguiente', 'Anterior', 'Pausar', 'Confirmar']);
+    expect(container.textContent).not.toContain('Temporizador');
+  });
+
+  it('la interfaz usa íconos y no emojis, con estado de sensores en texto (RF-26)', async () => {
+    const emoji = /\p{Extended_Pictographic}|✓/u;
+    for (let i = 0; i < 5; i++) {
+      expect(container.textContent).not.toMatch(emoji);
+      expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      if (i < 4) await press('Continuar');
+    }
+  });
+
+  it('el paso del gesto muestra un ícono por gesto (CA-36.1)', async () => {
+    await press('Continuar');
+    await press('Continuar');
+    expect(container.querySelectorAll('li svg')).toHaveLength(4);
   });
 
   it('se puede completar solo con toques: ningún canal es obligatorio (RF-24)', async () => {
+    await press('Continuar');
     await press('Continuar');
     await press('Continuar');
     await press('Continuar');

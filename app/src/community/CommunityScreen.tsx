@@ -22,7 +22,7 @@ import { useCommands } from '../core/commandBus';
 import { setAdaptedRecipe } from '../core/recipes';
 import { output, useProfile } from '../core/services';
 import { useOnlineStatus } from '../core/useOnlineStatus';
-import { Button, Chip, IconButton, Screen } from '../ui';
+import { Button, Chip, cx, Icon, IconButton, Notice, Screen } from '../ui';
 import { AliasField, saveAlias } from './AliasField';
 import { applauseNotice, markApplauseSeen, newApplause } from './applause';
 import {
@@ -159,7 +159,7 @@ function CommentForm({
           {error}
         </p>
       )}
-      <div className={styles.actions}>
+      <div className={styles.formActions}>
         <Button type="submit">Enviar comentario</Button>
         <Button variant="ghost" onClick={onDone}>
           Cancelar
@@ -366,9 +366,7 @@ export function CommunityScreen(): ReactElement {
       title="Comunidad"
       header={
         <>
-          <IconButton aria-label="Volver" onClick={() => navigate(-1)}>
-            ←
-          </IconButton>
+          <IconButton aria-label="Volver" icon="arrow-left" onClick={() => navigate(-1)} />
           <h1>Comunidad</h1>
           <span />
         </>
@@ -379,12 +377,8 @@ export function CommunityScreen(): ReactElement {
           ? `Publicas como ${alias}.`
           : 'Aquí solo se muestra tu alias. Puedes elegirlo en Mi perfil o al publicar.'}
       </p>
-      {newApplauseText && <p className={styles.notice}>👏 {newApplauseText}</p>}
-      {unavailable && (
-        <p className={styles.notice} role="status">
-          {COMMUNITY_UNAVAILABLE_MESSAGE}
-        </p>
-      )}
+      {newApplauseText && <Notice>{newApplauseText}</Notice>}
+      {unavailable && <Notice role="status">{COMMUNITY_UNAVAILABLE_MESSAGE}</Notice>}
       {status === 'loading' && listed.length === 0 && <p role="status">Cargando publicaciones…</p>}
       {status !== 'loading' && listed.length === 0 && (
         <p>Todavía no hay publicaciones. Comparte tu receta adaptada o tu plato terminado.</p>
@@ -420,12 +414,16 @@ export function CommunityScreen(): ReactElement {
                 <Chip>{kindLabel(post)}</Chip>
                 {safety && (
                   <Chip tone={safety.safe ? 'have' : 'missing'}>
-                    {safety.safe ? '✅' : '⚠️'} {safety.text}
+                    <Icon name={safety.safe ? 'check' : 'triangle-alert'} size={16} />
+                    {safety.text}
                   </Chip>
                 )}
                 {item.pending && <Chip tone="substitute">Pendiente</Chip>}
                 {post.kind === 'achievement' && post.rating && (
-                  <Chip>{post.rating === 'up' ? '👍 Le gustó' : '👎 No le gustó'}</Chip>
+                  <Chip>
+                    <Icon name={post.rating === 'up' ? 'thumbs-up' : 'thumbs-down'} size={18} />
+                    {post.rating === 'up' ? 'Le gustó' : 'No le gustó'}
+                  </Chip>
                 )}
               </div>
               {post.message && <p>{post.message}</p>}
@@ -439,58 +437,79 @@ export function CommunityScreen(): ReactElement {
                   ))}
                 </ul>
               )}
-              <span className={styles.stat}>
-                👏 {applauseLabel(post.applause)} · 💬 {commentsLabel(post.comments.length)}
-              </span>
+              <p className={styles.stats}>
+                <span className={styles.stat}>
+                  <Icon name="hand-heart" size={18} />
+                  {applauseLabel(post.applause)}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className={styles.stat}>
+                  <Icon name="message-circle" size={18} />
+                  {commentsLabel(post.comments.length)}
+                </span>
+              </p>
               {(post.comments.length > 0 || item.pendingComments.length > 0) && (
                 <ul className={styles.comments} aria-label="Comentarios">
                   {post.comments.map((c) => (
                     <li key={c.id} className={styles.comment}>
-                      <span className={styles.commentAlias}>{c.alias}:</span> {c.text}
+                      <span className={styles.commentAlias}>{c.alias}:</span> <span>{c.text}</span>
                     </li>
                   ))}
                   {item.pendingComments.map((c) => (
                     <li key={c.clientId} className={styles.comment}>
-                      <span className={styles.commentAlias}>{c.alias}:</span> {c.text}{' '}
+                      <span className={styles.commentAlias}>{c.alias}:</span> <span>{c.text}</span>{' '}
                       <Chip tone="substitute">Pendiente</Chip>
                     </li>
                   ))}
                 </ul>
               )}
               {!item.pending && (
-                <div className={styles.actions}>
+                <div className={styles.postActions}>
                   <Button
                     variant="secondary"
+                    icon="hand-heart"
+                    className={styles.half}
                     aria-disabled={applauded.has(post.id) || undefined}
                     onClick={() => {
                       setSelectedId(post.id);
                       void applaud(item);
                     }}
                   >
-                    {applauded.has(post.id) ? '👏 Aplaudiste' : '👏 Aplaudir'}
+                    {applauded.has(post.id) ? 'Aplaudiste' : 'Aplaudir'}
                   </Button>
                   <Button
                     variant="secondary"
+                    icon="message-circle"
+                    className={styles.half}
                     aria-expanded={commentingId === post.id}
                     onClick={() => {
                       setSelectedId(post.id);
                       setCommentingId(commentingId === post.id ? undefined : post.id);
                     }}
                   >
-                    💬 Comentar
+                    Comentar
                   </Button>
-                  {canCook && <Button onClick={() => cook(post)}>🍳 Cocinar esta receta</Button>}
+                  {canCook && (
+                    <Button icon="cooking-pot" className={styles.full} onClick={() => cook(post)}>
+                      Cocinar esta receta
+                    </Button>
+                  )}
                   {own.has(post.id) && confirmDeleteId !== post.id && (
-                    <Button variant="ghost" onClick={() => setConfirmDeleteId(post.id)}>
-                      🗑️ Borrar
+                    <Button
+                      variant="ghost"
+                      icon="trash-2"
+                      className={cx(styles.full, styles.deleteButton)}
+                      onClick={() => setConfirmDeleteId(post.id)}
+                    >
+                      Borrar
                     </Button>
                   )}
                 </div>
               )}
               {confirmDeleteId === post.id && (
-                <div className={styles.notice} role="alertdialog" aria-label="Borrar publicación">
+                <div className={styles.confirm} role="alertdialog" aria-label="Borrar publicación">
                   <p>¿Borrar tu publicación de la Comunidad?</p>
-                  <div className={styles.actions}>
+                  <div className={styles.confirmActions}>
                     <Button onClick={() => void remove(item)} autoFocus>
                       Sí, borrar
                     </Button>

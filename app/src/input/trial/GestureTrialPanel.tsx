@@ -5,6 +5,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useCommands } from '../../core/commandBus';
 import { useProfile } from '../../core/services';
+import { Icon } from '../../ui/icons';
 import { Button } from '../../ui';
 import { useChannelStore } from '../channelStore';
 import { latestFrame, setFrameTrace, traceBetween, type TraceFrame } from '../gestures/frameTrace';
@@ -219,13 +220,17 @@ export function GestureTrialPanel({ seed }: GestureTrialPanelProps) {
             {answered} de {repetitions.total}
           </progress>
           <p className={styles.prompt} aria-live="polite">
-            {finished
-              ? 'Prueba terminada'
-              : phase === 'asking' && current
-                ? `${current.icon} ${current.how}`
-                : phase === 'feedback'
-                  ? feedback
-                  : 'Pulsa «Empezar»'}
+            {finished ? (
+              'Prueba terminada'
+            ) : phase === 'asking' && current ? (
+              <>
+                <Icon name={current.icon} size={24} /> {current.how}
+              </>
+            ) : phase === 'feedback' ? (
+              feedback
+            ) : (
+              'Pulsa «Empezar»'
+            )}
           </p>
           <p className={styles.note}>
             Entre un intento y otro baja la mano fuera de la cámara. Mantén la mano a media altura,

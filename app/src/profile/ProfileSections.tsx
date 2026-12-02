@@ -11,18 +11,27 @@ import { metrics } from '../core/metrics';
 import { useRecipes } from '../core/recipes';
 import { output, profileService, useProfile } from '../core/services';
 import { addToPantry } from '../personalization';
-import { Button } from '../ui';
-import { Choice } from './AccessibilitySettings';
+import { Button, Icon, SectionCard } from '../ui';
+import { Choice, type SectionState } from './AccessibilitySettings';
 import { describeLearned, forgetLearned } from './learned';
 import styles from './profile.module.css';
+import {
+  DATA_SUMMARY,
+  assistantSummary,
+  communitySummary,
+  dishesSummary,
+  learnedSummary,
+  pantrySummary,
+} from './summaries';
 
 function useRecipeName(): (id: string) => string {
   const { recipes } = useRecipes();
   return (id) => recipes.find((r) => r.id === id)?.name ?? id;
 }
 
-export function PantryEditor() {
-  const { pantry } = useProfile();
+export function PantryEditor({ open, onToggle }: SectionState) {
+  const profile = useProfile();
+  const { pantry } = profile;
   const [text, setText] = useState('');
 
   function add(event: FormEvent) {
@@ -40,10 +49,14 @@ export function PantryEditor() {
   }
 
   return (
-    <section id="despensa" className={styles.section} aria-labelledby="perfil-despensa">
-      <h2 id="perfil-despensa" className={styles.sectionTitle}>
-        🧺 Mi despensa
-      </h2>
+    <SectionCard
+      id="despensa"
+      icon="shopping-bag"
+      title="Mi despensa"
+      summary={pantrySummary(profile)}
+      open={open}
+      onToggle={onToggle}
+    >
       <form className={styles.pantryForm} onSubmit={add}>
         <label className={styles.pantryField}>
           <span className="visually-hidden">Ingrediente para agregar</span>
@@ -69,7 +82,7 @@ export function PantryEditor() {
                 aria-label={`Quitar ${item}`}
                 onClick={() => remove(item)}
               >
-                ×
+                <Icon name="x" size={18} />
               </button>
             </li>
           ))}
@@ -77,7 +90,7 @@ export function PantryEditor() {
       ) : (
         <p className={styles.muted}>Tu despensa está vacía. También puedes decir "tengo papa".</p>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -107,8 +120,9 @@ export function toneOptions(current: string): Record<string, string> {
 
 // RF-41, CA-33.1: el nivel cambia las sugerencias y cómo explica el asistente; el tono, cómo
 // habla. Ambos se guardan al instante.
-export function AssistantSettings() {
-  const { skillLevel, emotional } = useProfile();
+export function AssistantSettings({ open, onToggle }: SectionState) {
+  const profile = useProfile();
+  const { skillLevel, emotional } = profile;
 
   function changeLevel(level: SkillLevel) {
     void profileService.update((p) => ({ ...p, skillLevel: level }));
@@ -124,10 +138,14 @@ export function AssistantSettings() {
   }
 
   return (
-    <section className={styles.section} aria-labelledby="perfil-asistente">
-      <h2 id="perfil-asistente" className={styles.sectionTitle}>
-        Cómo te habla el asistente
-      </h2>
+    <SectionCard
+      id="asistente"
+      icon="sparkles"
+      title="Cómo me habla el asistente"
+      summary={assistantSummary(profile, SKILL_LABELS[skillLevel])}
+      open={open}
+      onToggle={onToggle}
+    >
       <Choice
         legend="Mi nivel en la cocina"
         name="nivel"
@@ -142,11 +160,11 @@ export function AssistantSettings() {
         options={toneOptions(emotional.assistantTone)}
         onChange={changeTone}
       />
-    </section>
+    </SectionCard>
   );
 }
 
-export function LearnedSection() {
+export function LearnedSection({ open, onToggle }: SectionState) {
   const profile = useProfile();
   const recipeName = useRecipeName();
   const items = describeLearned(profile, recipeName);
@@ -157,10 +175,14 @@ export function LearnedSection() {
   }
 
   return (
-    <section className={styles.section} aria-labelledby="perfil-aprendido">
-      <h2 id="perfil-aprendido" className={styles.sectionTitle}>
-        Lo que aprendí de ti
-      </h2>
+    <SectionCard
+      id="aprendido"
+      icon="book-open"
+      title="Lo que aprendí de ti"
+      summary={learnedSummary(items.length)}
+      open={open}
+      onToggle={onToggle}
+    >
       {items.length ? (
         <ul className={styles.list}>
           {items.map((item) => (
@@ -182,7 +204,7 @@ export function LearnedSection() {
       ) : (
         <p className={styles.muted}>Aún no aprendí nada de ti. Lo haré mientras cocinas.</p>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -191,15 +213,19 @@ function formatDate(date: string): string {
   return year && month && day ? `${day}/${month}/${year}` : date;
 }
 
-export function MyDishes() {
+export function MyDishes({ open, onToggle }: SectionState) {
   const { history } = useProfile();
   const recipeName = useRecipeName();
 
   return (
-    <section className={styles.section} aria-labelledby="perfil-platos">
-      <h2 id="perfil-platos" className={styles.sectionTitle}>
-        Mis platos
-      </h2>
+    <SectionCard
+      id="platos"
+      icon="cooking-pot"
+      title="Mis platos"
+      summary={dishesSummary(history.length)}
+      open={open}
+      onToggle={onToggle}
+    >
       {history.length ? (
         <ul className={styles.list}>
           {history
@@ -217,8 +243,9 @@ export function MyDishes() {
                     role="img"
                     aria-label={`Valoración: ${entry.rating} de 5 estrellas`}
                   >
-                    {'★'.repeat(entry.rating)}
-                    {'☆'.repeat(5 - entry.rating)}
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Icon key={n} name="star" size={18} filled={n <= entry.rating!} />
+                    ))}
                   </span>
                 ) : (
                   <span className={styles.muted}>Sin valorar</span>
@@ -229,26 +256,30 @@ export function MyDishes() {
       ) : (
         <p className={styles.muted}>Cuando termines una receta, aparecerá aquí.</p>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
 // RF-33: lo único que se publica en la Comunidad es el alias, nunca el nombre real.
-export function CommunitySection() {
+export function CommunitySection({ open, onToggle }: SectionState) {
   const profile = useProfile();
   const alias = profile.community?.alias ?? '';
 
   return (
-    <section className={styles.section} aria-labelledby="perfil-comunidad">
-      <h2 id="perfil-comunidad" className={styles.sectionTitle}>
-        Comunidad
-      </h2>
+    <SectionCard
+      id="comunidad"
+      icon="users"
+      title="Comunidad"
+      summary={communitySummary(profile)}
+      open={open}
+      onToggle={onToggle}
+    >
       <p className={styles.muted}>
         En la Comunidad solo se muestra tu alias. No uses tu nombre real ni datos de tu salud.
       </p>
       {/* La clave reinicia el campo al cambiar de persona o al borrar los datos. */}
       <AliasForm key={`${profile.id}:${alias}`} initial={alias} name={profile.name} />
-    </section>
+    </SectionCard>
   );
 }
 
@@ -262,7 +293,7 @@ function download(fileName: string, json: string): void {
 }
 
 // RNF-11, CA-25.3: exportar o borrar en 2 pasos como máximo.
-export function DataControls() {
+export function DataControls({ open, onToggle }: SectionState) {
   const profile = useProfile();
   const [confirming, setConfirming] = useState(false);
 
@@ -289,16 +320,20 @@ export function DataControls() {
   }
 
   return (
-    <section className={styles.section} aria-labelledby="perfil-datos">
-      <h2 id="perfil-datos" className={styles.sectionTitle}>
-        Mis datos
-      </h2>
+    <SectionCard
+      id="datos"
+      icon="shield-check"
+      title="Mis datos"
+      summary={DATA_SUMMARY}
+      open={open}
+      onToggle={onToggle}
+    >
       <p className={styles.muted}>
         Tu perfil se guarda solo en este teléfono. La cámara nunca se graba ni se envía.
       </p>
       <div className={styles.actions}>
-        <Button variant="secondary" block onClick={exportProfile}>
-          ⬇️ Exportar mis datos
+        <Button variant="secondary" block icon="download" onClick={exportProfile}>
+          Exportar mis datos
         </Button>
         {confirming ? (
           <div className={styles.warning} role="alertdialog" aria-labelledby="borrar-pregunta">
@@ -316,18 +351,19 @@ export function DataControls() {
             </div>
           </div>
         ) : (
-          <Button variant="secondary" block onClick={() => setConfirming(true)}>
-            🗑️ Borrar mis datos
+          <Button variant="secondary" block icon="trash-2" onClick={() => setConfirming(true)}>
+            Borrar mis datos
           </Button>
         )}
         <Button
-          variant="ghost"
+          variant="secondary"
           block
+          icon="chart-column"
           onClick={() => download('metricas-chef-en-el-aire.json', metrics.exportJson())}
         >
-          📊 Exportar métricas
+          Exportar métricas
         </Button>
       </div>
-    </section>
+    </SectionCard>
   );
 }

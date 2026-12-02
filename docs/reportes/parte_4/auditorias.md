@@ -13,10 +13,22 @@
 
 | Indicador | Resultado | Estado |
 |---|---|---|
-| Lighthouse móvil | Pendiente de medir por el humano | Pendiente |
+| Lighthouse móvil | Medido el 24/11/2026 con Lighthouse 13.6.0 sobre `npm run demo` (http://localhost:3000), en escritorio con emulación móvil (`--form-factor=mobile`, 360 px) y throttling simulado 4G. Puntajes: rendimiento **82**, accesibilidad **100**, mejores prácticas **81**, SEO **91**. LCP **4,8 s** (puntaje 0,3) y TTI **4,8 s** (0,79). FCP 1,1 s, TBT 80 ms, CLS 0. Las mejores prácticas bajan por la auditoría de APIs obsoletas. Lighthouse 13 ya no tiene categoría PWA ni auditoría de instalabilidad, así que la instalación se verifica por código y en el teléfono. Tras dividir el código (Receta y Cocina también en chunks aparte) la segunda medición dio rendimiento 80 y LCP 4,7 s: el tamaño del bundle principal no era el cuello de botella. El LCP es el párrafo de la bienvenida (≈0,55 s sin estrangular la CPU); el resto es la simulación 4G con CPU 4× más lenta, con 155 kB del reconocedor de gestos (`input/`, Jarem) y un chunk compartido de 80 kB precargados. Meta de 3 s **no cumplida en la simulación**; falta medirla en el teléfono. Informes en `docs/reportes/parte_4/lighthouse/`. La medición en teléfono real sigue pendiente. | Medido en escritorio; falta teléfono real |
 | Manifest | Completo según `app/vite.config.ts`: `name`, `short_name`, `lang: es`, `start_url` y `scope` en `/`, `display: standalone`, `orientation: portrait`, `theme_color` y `background_color` en `#fff8f0`, íconos de 192 y 512 px y un ícono `maskable` de 512 px. Los archivos existen en `app/public/icons/`. | Completo (por código) |
-| Tamaño del bundle | Antes: 120 kB gzip. Después: ≈109 kB gzip (Perfil 4,5 kB y Celebración 1,2 kB en chunks aparte; la Comunidad sigue en el principal por una importación de `assistant/`) | Pendiente |
-| Sin conexión | Pendiente de prueba en teléfono (modo cocina con la red apagada y recetas en caché) | Pendiente |
+| Tamaño del bundle | Antes: 120 kB gzip. Después: **90,6 kB** gzip. Receta (4,5 kB), Cocina (5,5 kB), Perfil (4,5 kB), Comunidad (4,2 kB) y Celebración (1,3 kB) van en chunks aparte | Hecho |
+| Sin conexión | Prueba simulada con Playwright (Chromium headless, viewport 360×640, perfil persistente para que cuente el service worker, `context.setOffline(true)`). Resultado: el service worker controla la página y las cachés (`workbox-precache` con 43 entradas y `chef-recipes` con 1) se crean al cargar en línea. Sin conexión funcionaron: recargar `/`; abrir `/receta/REC-001`; pulsar «Empezar a cocinar»; entrar a `/cocinar/REC-001` por navegación directa; avanzar pasos con la flecha derecha y con el botón «Paso siguiente»; volver con la flecha izquierda; iniciar el temporizador con la tecla `t` (el aviso mostró «Temporizador pollo iniciado: 25 minutos»). La barra muestra «Sin conexión · la receta sigue funcionando» y «el asistente no está disponible». Fallas: el fragmento `assets/recognizer-*.js` (reconocimiento de voz, carga diferida y fuera de la caché previa) falla con `ERR_ABORTED`, así que la voz no está disponible sin conexión. Advertencia de consola: AudioContext bloqueado hasta un gesto del usuario, sin impacto. Falta confirmar en teléfono (modo cocina con la red apagada, recetas en caché, alerta de temporizador con sonido y vibración). | Simulada en escritorio; falta confirmar en teléfono |
+
+**Restaurar con atrás/adelante (bfcache).** Lighthouse avisa que la página no se restaura desde la caché de navegación. Es por diseño: mientras la cocina está en uso, el micrófono y la cámara están abiertos (voz y gestos, RF-12), y Chrome no guarda en bfcache una página con un flujo de medios activo. Forzarlo obligaría a cerrar los sensores al salir y a reabrirlos con un nuevo permiso, lo que empeora el uso con las manos ocupadas, así que no se corrige.
+
+**Medición del 30/11/2026 sobre el servidor de desarrollo.** Tres informes de Lighthouse en móvil sobre `http://localhost:5173` (Vite en modo desarrollo: sin minificar y sin service worker, por lo que el rendimiento **no es comparable** con la medición sobre `npm run demo` de arriba y sale peor). Los tres avisan de que IndexedDB puede afectar la carga y de que conviene repetirlos en incógnito. Se conservan como referencia de las categorías que no dependen del empaquetado.
+
+| Página | Rendimiento | Accesibilidad | Mejores prácticas | SEO | Informe |
+|---|---|---|---|---|---|
+| `/` (Inicio) | 48 | 100 | 100 | 91 | [inicio-dev.pdf](lighthouse/inicio-dev.pdf) |
+| `/cocinar/REC-007` (Cocina) | 9 | 100 | 77 | 91 | [cocina-dev.pdf](lighthouse/cocina-dev.pdf) |
+| `/comunidad` (Comunidad) | 25 | 100 | 96 | 91 | [comunidad-dev.pdf](lighthouse/comunidad-dev.pdf) |
+
+La accesibilidad se mantiene en 100 en las tres. El SEO 91 sigue igual porque estas medidas son anteriores a `robots.txt`. La medición final sobre el build, en incógnito, con el teléfono emulado y en las cinco páginas, queda pendiente.
 
 ---
 

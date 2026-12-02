@@ -12,6 +12,15 @@
   font-weight: 700;
 }
 
+.headerTitle {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.headerSpacer {
+  width: 48px;
+}
+
 .muted {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -65,7 +74,7 @@
 
 .personas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -96,10 +105,61 @@
   font-weight: 700;
 }
 
+.personaName + .muted {
+  flex: 1;
+}
+
+.personaPrefers,
 .personaCheck {
-  color: var(--color-primary);
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-2);
   font-size: var(--text-sm);
+}
+
+.personaPrefers {
+  margin-top: 8px;
+  white-space: nowrap;
+}
+
+.personaCheck {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* ---------- Tarjeta de lectura (Restricciones) ---------- */
+
+.readCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.readIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--color-chip);
+}
+
+.readBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.readTitle {
+  margin-bottom: 4px;
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 /* ---------- Ajustes ---------- */
@@ -125,40 +185,75 @@
   gap: 8px;
 }
 
-/* Opción con forma de píldora: el control nativo queda dentro para el teclado y el lector. */
+/* Opción con forma de píldora: el control nativo queda oculto pero enfocable, y la opción
+   elegida se rellena y muestra un check, no solo color (RF-27). */
 .option {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: var(--touch-min);
-  padding: 8px 14px;
-  border: 2px solid var(--color-chip);
+  padding: 0 16px;
+  border: 2px solid var(--color-text-2);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
   cursor: pointer;
 }
 
 .option:has(input:checked) {
   border-color: var(--color-primary);
-  font-weight: 700;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .option:has(input:disabled) {
   cursor: not-allowed;
-  opacity: 0.7;
+  opacity: 0.6;
 }
 
 .option input {
-  width: 20px;
-  height: 20px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* Casilla con borde visible (≥ 3:1) y su texto al lado. */
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch-min);
+  cursor: pointer;
+}
+
+.checkRow input {
+  flex: none;
+  width: 24px;
+  height: 24px;
   margin: 0;
   accent-color: var(--color-primary);
+  cursor: inherit;
 }
 
 .range {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.rangeLabel {
+  font-weight: 700;
 }
 
 .range input {
@@ -193,7 +288,7 @@
   min-width: 0;
   min-height: 48px;
   padding: 10px 16px;
-  border: 2px solid var(--color-chip);
+  border: 2px solid var(--color-text-2);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
@@ -219,9 +314,10 @@
   align-items: center;
   gap: 4px;
   min-height: var(--touch-min);
-  padding: 4px 4px 4px 14px;
+  padding: 4px 4px 4px 16px;
   border-radius: var(--radius-pill);
   background: var(--color-chip);
+  font-weight: 600;
 }
 
 .chipRemove {
@@ -233,7 +329,6 @@
   border-radius: 50%;
   background: transparent;
   color: var(--color-text);
-  font-size: 1.25rem;
   cursor: pointer;
 }
 
@@ -255,7 +350,7 @@
   gap: 12px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: var(--color-surface);
+  background: var(--color-chip);
 }
 
 .listText {
@@ -266,9 +361,10 @@
 }
 
 .stars {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
   color: var(--color-primary);
-  letter-spacing: 2px;
-  white-space: nowrap;
 }
 
 .actions {

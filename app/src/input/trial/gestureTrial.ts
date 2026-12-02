@@ -3,6 +3,7 @@
 // solo el comando reconocido y el resultado (RNF-11).
 
 import type { Command, CommandEvent } from '@chef/shared';
+import type { IconName } from '../../ui/icons';
 import { seededRandom, shuffle } from './seeded';
 
 /** Tiempo que se espera el gesto antes de darlo por no reconocido. */
@@ -20,7 +21,7 @@ export type BasicGestureId = 'swipeLeft' | 'swipeRight' | 'palm' | 'thumbUp';
 export interface BasicGesture {
   id: BasicGestureId;
   label: string;
-  icon: string;
+  icon: IconName;
   /** Cómo se hace, tal como se le dice a la persona. */
   how: string;
   matches(command: Command): boolean;
@@ -31,28 +32,28 @@ export const BASIC_GESTURES: readonly BasicGesture[] = [
   {
     id: 'swipeLeft',
     label: 'Deslizar a la izquierda',
-    icon: '👈',
+    icon: 'arrow-left',
     how: 'Desliza la mano hacia tu izquierda',
     matches: (c) => c.type === 'next',
   },
   {
     id: 'swipeRight',
     label: 'Deslizar a la derecha',
-    icon: '👉',
+    icon: 'arrow-right',
     how: 'Desliza la mano hacia tu derecha',
     matches: (c) => c.type === 'previous',
   },
   {
     id: 'palm',
     label: 'Palma abierta',
-    icon: '✋',
+    icon: 'hand',
     how: 'Muestra la palma abierta y sostenla',
     matches: (c) => c.type === 'pause',
   },
   {
     id: 'thumbUp',
     label: 'Pulgar arriba',
-    icon: '👍',
+    icon: 'thumbs-up',
     how: 'Levanta el pulgar y sostenlo',
     matches: (c) =>
       c.type === 'confirm' || c.type === 'dismissAlert' || (c.type === 'rate' && c.value === 'up'),

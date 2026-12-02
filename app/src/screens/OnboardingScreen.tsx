@@ -5,32 +5,47 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { Channel } from '@chef/shared';
-import { useCommands } from '../core/commandBus';
+import { commandBus, useCommands } from '../core/commandBus';
 import { enterScreen } from '../core/commandContext';
 import { output } from '../core/services';
+import { setChannels, useChannelStore } from '../input/channelStore';
+import { isVoiceSupported, requestMicrophone } from '../input/voice/recognizer';
 import { AccessibilitySetup } from '../profile/AccessibilitySetup';
 import { DietarySetup } from '../profile/DietarySetup';
 import { NameSetup } from '../profile/NameSetup';
-import { Button, Screen } from '../ui';
+import { Button, Icon, Screen, type IconName } from '../ui';
 import { markOnboarded } from './onboardingState';
-import styles from './screens.module.css';
+import styles from './onboarding.module.css';
+import shared from './shared.module.css';
 
 interface OnboardingStep {
-  art: string;
+  art: IconName;
   title: string;
   text: string;
   /** Canal que se practica en este paso. */
   channel?: Channel;
+  /** Bloque extra del paso: permisos de los sensores o referencia de gestos. */
+  extra?: 'permissions' | 'gestures';
 }
+
+// Los cuatro gestos que reconoce la app (RF-20, RF-22). El deslizamiento es hacia el lado del
+// usuario: izquierda avanza y derecha retrocede, igual que la ayuda contextual.
+const GESTURES: readonly { art: IconName; name: string; how: string }[] = [
+  { art: 'arrow-left', name: 'Siguiente', how: 'Desliza la mano a tu izquierda' },
+  { art: 'arrow-right', name: 'Anterior', how: 'Desliza la mano a tu derecha' },
+  { art: 'hand', name: 'Pausar', how: 'Palma abierta sostenida' },
+  { art: 'thumbs-up', name: 'Confirmar', how: 'Pulgar arriba' },
+];
 
 const STEPS: OnboardingStep[] = [
   {
-    art: '👩‍🍳',
-    title: 'Cocina sin tocar la pantalla',
-    text: 'Sigue la receta con la voz, con gestos en el aire o con un toque. Usa lo que te quede mejor.',
+    art: 'cooking-pot',
+    title: '¡Hola, Chef!',
+    text: 'Cocina sin tocar la pantalla. Usa tu voz y gestos en el aire para avanzar paso a paso, incluso con las manos ocupadas.',
+    extra: 'permissions',
   },
   {
-    art: '🎙️',
+    art: 'mic',
     title: 'Prueba con la voz',
     // La instrucción va al final: si viene antes, el usuario habla mientras la app sigue leyendo
     // y el micrófono pierde «chef» por la voz del altavoz.
@@ -38,13 +53,19 @@ const STEPS: OnboardingStep[] = [
     channel: 'voice',
   },
   {
-    art: '✋',
+    art: 'hand',
     title: 'Prueba con un gesto',
     text: 'Desliza la mano hacia la izquierda frente a la cámara.',
     channel: 'gesture',
+    extra: 'gestures',
   },
   {
-    art: '🎉',
+    art: 'arrow-left-right',
+    title: 'Muévete por cualquier pantalla',
+    text: 'Di «siguiente», «anterior» y «confirmo» para recorrer y elegir en cualquier pantalla, o desliza la mano y levanta el pulgar. Para volver, di «volver» o haz el gesto de dos dedos en V.',
+  },
+  {
+    art: 'party-popper',
     title: '¡Listo para cocinar!',
     text: 'Si te pierdes, di «chef, ayuda» y te digo qué puedes hacer.',
   },
@@ -52,6 +73,107 @@ const STEPS: OnboardingStep[] = [
 
 // Pausa para que se note el "¡Muy bien!" antes de pasar al siguiente paso.
 const SUCCESS_PAUSE_MS = 900;
+
+/**
+ * Estado de los dos sensores. La capa de entrada los pide sola en esta pantalla (la voz pide el
+ * permiso del navegador y la cámara arranca para los gestos); aquí se muestra el resultado y se
+ * ofrece reintentar si el usuario lo rechazó. Seguir sin ellos es válido (RF-24).
+ */
+function SensorPermissions() {
+  const { voice, voiceEnabled, camera, cameraUserOff } = useChannelStore();
+
+  async function enableVoice() {
+    if (await requestMicrophone()) setChannels({ voiceEnabled: true, voice: 'off' });
+    else setChannels({ voice: 'error' });
+  }
+
+  const voiceOn = voiceEnabled && voice !== 'error';
+  const voiceLost = voice === 'error' || (!voiceEnabled && !isVoiceSupported());
+  const cameraOn = camera === 'on' && !cameraUserOff;
+  const cameraBusy = camera === 'starting' && !cameraUserOff;
+  const cameraLost = camera === 'error';
+
+  return (
+    <section className={styles.permissions} aria-labelledby="perm-title">
+      <h2 id="perm-title" className={styles.permTitle}>
+        Permisos necesarios
+      </h2>
+      <p className={shared.muted}>
+        Solo se usan mientras cocinas. El video de la cámara nunca sale de tu teléfono.
+      </p>
+      <div className={styles.permRow}>
+        <span className={styles.permIcon} aria-hidden="true">
+          <Icon name="mic" size={24} />
+        </span>
+        <div className={styles.permText}>
+          <strong>Micrófono</strong>
+          <span>Para decir «chef, siguiente»</span>
+        </div>
+        {voiceOn ? (
+          <span className={styles.permState}>
+            <Icon name="check" size={16} />
+            Activado
+          </span>
+        ) : voiceLost ? (
+          <Button variant="secondary" onClick={() => void enableVoice()}>
+            Reintentar
+          </Button>
+        ) : (
+          <Button variant="secondary" onClick={() => void enableVoice()}>
+            Activar
+          </Button>
+        )}
+      </div>
+      <div className={styles.permRow}>
+        <span className={styles.permIcon} aria-hidden="true">
+          <Icon name="camera" size={24} />
+        </span>
+        <div className={styles.permText}>
+          <strong>Cámara</strong>
+          <span>Para detectar tus gestos</span>
+        </div>
+        {cameraOn ? (
+          <span className={styles.permState}>
+            <Icon name="check" size={16} />
+            Activada
+          </span>
+        ) : cameraBusy ? (
+          <span className={styles.permState}>Abriendo…</span>
+        ) : (
+          <Button
+            variant="secondary"
+            onClick={() => commandBus.emit({ type: 'cameraOn' }, 'touch')}
+          >
+            {cameraLost ? 'Reintentar' : 'Activar'}
+          </Button>
+        )}
+      </div>
+      <p className={shared.muted}>También puedes tocar la pantalla en cualquier momento.</p>
+    </section>
+  );
+}
+
+/** Referencia de los cuatro gestos reconocidos, junto al paso donde se practica el primero. */
+function GestureLegend() {
+  return (
+    <section className={styles.gestureLegend} aria-labelledby="gestures-title">
+      <h2 id="gestures-title" className={styles.permTitle}>
+        Tus 4 gestos
+      </h2>
+      <ul className={styles.gestureGrid}>
+        {GESTURES.map((g) => (
+          <li key={g.name} className={styles.gestureCard}>
+            <span className={styles.gestureArt} aria-hidden="true">
+              <Icon name={g.art} size={28} />
+            </span>
+            <strong>{g.name}</strong>
+            <span className={shared.muted}>{g.how}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function OnboardingScreen() {
   const navigate = useNavigate();
@@ -99,7 +221,7 @@ export function OnboardingScreen() {
 
   if (!named) {
     return (
-      <Screen title="Bienvenida" header={<span className={styles.brand}>Chef en el Aire</span>}>
+      <Screen title="Bienvenida" header={<span className={shared.brand}>Chef en el Aire</span>}>
         <NameSetup onDone={() => setNamed(true)} />
       </Screen>
     );
@@ -107,7 +229,7 @@ export function OnboardingScreen() {
 
   if (!fed) {
     return (
-      <Screen title="Bienvenida" header={<span className={styles.brand}>Chef en el Aire</span>}>
+      <Screen title="Bienvenida" header={<span className={shared.brand}>Chef en el Aire</span>}>
         <DietarySetup onDone={() => setFed(true)} />
       </Screen>
     );
@@ -115,7 +237,7 @@ export function OnboardingScreen() {
 
   if (!configured) {
     return (
-      <Screen title="Bienvenida" header={<span className={styles.brand}>Chef en el Aire</span>}>
+      <Screen title="Bienvenida" header={<span className={shared.brand}>Chef en el Aire</span>}>
         <AccessibilitySetup onDone={() => setConfigured(true)} />
       </Screen>
     );
@@ -124,9 +246,10 @@ export function OnboardingScreen() {
   return (
     <Screen
       title="Bienvenida"
+      fixed
       header={
         <>
-          <span className={styles.brand}>Chef en el Aire</span>
+          <span className={shared.brand}>Chef en el Aire</span>
           {!isLast && (
             <Button variant="ghost" onClick={finish}>
               Saltar
@@ -140,15 +263,36 @@ export function OnboardingScreen() {
         </Button>
       }
     >
-      <div key={index} className={styles.onboarding}>
-        <span className={styles.heroArt} aria-hidden="true">
-          {step.art}
-        </span>
-        <h1 className={styles.title}>{step.title}</h1>
+      <div key={index} className={styles.onboarding} data-extra={step.extra}>
+        {index === 0 ? (
+          <div className={styles.welcomeHero}>
+            <span className={styles.welcomeMark} aria-hidden="true">
+              <Icon name={step.art} size={32} />
+            </span>
+            <div>
+              <p className={styles.eyebrow}>Chef en el Aire</p>
+              <h1 className={styles.welcomeTitle}>{step.title}</h1>
+            </div>
+          </div>
+        ) : (
+          <>
+            <span className={styles.heroIcon} aria-hidden="true">
+              <Icon name={step.art} size={64} strokeWidth={1.5} />
+            </span>
+            <h1 className={shared.title}>{step.title}</h1>
+          </>
+        )}
         <p className={styles.onboardingText}>{step.text}</p>
-        {practiced && <p className={styles.cheer}>¡Muy bien! 🎉</p>}
+        {practiced && (
+          <p className={styles.cheer}>
+            <Icon name="party-popper" size={20} />
+            ¡Muy bien!
+          </p>
+        )}
+        {step.extra === 'permissions' && <SensorPermissions />}
+        {step.extra === 'gestures' && <GestureLegend />}
       </div>
-      <p className={styles.muted} aria-hidden="true">
+      <p className={shared.muted} aria-hidden="true">
         {index + 1} de {STEPS.length}
       </p>
     </Screen>

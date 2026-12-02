@@ -1,6 +1,7 @@
 // Capa visual de la salida (subtítulos, destellos, avisos de gesto reconocido). Se monta una
 // sola vez sobre todas las pantallas. Es aria-hidden: el servicio ya anuncia por ARIA.
 
+import { Icon } from '../ui/icons';
 import { CUE_ICONS } from './cueIcons';
 import styles from './output.module.css';
 import { useOutputStore } from './store';
@@ -18,7 +19,9 @@ export function OutputLayer() {
         <div key={flash.id} className={styles[flash.kind]}>
           <div className={styles.flash} />
           {flash.kind !== 'gesture' && (
-            <div className={styles.flashIcon}>{CUE_ICONS[flash.kind]}</div>
+            <div className={styles.flashIcon}>
+              <Icon name={CUE_ICONS[flash.kind]} size={48} />
+            </div>
           )}
         </div>
       )}
@@ -29,7 +32,9 @@ export function OutputLayer() {
       )}
       {hint && (
         <div key={hint.id} className={styles.hint}>
-          <span className={styles.hintIcon}>{hint.icon}</span>
+          <span className={styles.hintIcon}>
+            <Icon name={hint.icon} size={64} />
+          </span>
           <span>{hint.text}</span>
         </div>
       )}

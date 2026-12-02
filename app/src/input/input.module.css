@@ -1,23 +1,27 @@
 /* Indicadores de canal en el encabezado del modo cocina (CA-16.2). */
 .status {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
+/* Pastilla blanca con punto de estado, ícono y texto corto: dos caben en fila a 360 px. */
 .pill {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
   min-height: var(--touch-min);
-  padding: 0 14px;
-  border: 2px solid transparent;
+  padding: 0 8px;
+  border: 2px solid var(--color-divider);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: calc(var(--text-sm) * var(--font-scale));
+  font-size: calc(0.8125rem * var(--font-scale));
   font-weight: 600;
   cursor: pointer;
 }
@@ -27,15 +31,20 @@
   outline-offset: 2px;
 }
 
+.pill::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-text-2);
+}
+
 .pill[data-state='on'] {
   border-color: var(--color-have);
 }
 
 .pill[data-state='on']::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
   background: var(--color-have);
 }
 
@@ -44,16 +53,27 @@
   color: var(--color-accent);
 }
 
+.pill[data-state='error']::before {
+  background: var(--color-accent);
+}
+
 .pill[data-state='off'] {
   color: var(--color-text-2);
 }
 
 .pill[data-armed] {
   background: var(--color-primary);
+  border-color: var(--color-primary);
   color: var(--color-on-primary);
 }
 
+.pill[data-armed]::before {
+  background: var(--color-on-primary);
+}
+
 .pillText {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -83,6 +103,9 @@
 }
 
 .helpHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 16px 0 8px;
   font-size: inherit;
 }
@@ -118,8 +141,9 @@
 }
 
 .helpIcon {
-  font-size: 40px;
-  line-height: 1;
+  display: inline-flex;
+  flex: none;
+  color: var(--color-primary);
 }
 
 .helpNote {
