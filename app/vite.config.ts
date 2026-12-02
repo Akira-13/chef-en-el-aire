@@ -3,6 +3,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Mapas de código para depurar el bundle en producción (Lighthouse, "Best practices").
+  build: { sourcemap: true },
   plugins: [
     react(),
     // PWA instalable y modo cocina sin conexión (RF-43, RF-44, RNF-10).
@@ -39,10 +41,11 @@ export default defineConfig({
         // Incluye el modelo y el wasm de gestos para que también funcionen sin conexión.
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,wasm,task}'],
         // Android con Chrome usa la variante SIMD: las otras dos pesan 13 MB y 14 MB más.
-        globIgnores: ['wasm/*nosimd*', 'wasm/*module*'],
+        // Los mapas de código solo sirven al depurar: no se guardan en el dispositivo.
+        globIgnores: ['wasm/*nosimd*', 'wasm/*module*', '**/*.map'],
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/],
         // Solo se guardan las recetas: las respuestas del asistente siempre vienen del servidor.
         runtimeCaching: [
           {

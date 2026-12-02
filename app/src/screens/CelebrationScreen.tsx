@@ -82,8 +82,9 @@ export function CelebrationScreen() {
       });
       output.announce({ text: '¡Gracias! Lo tendré en cuenta.', kind: 'info' });
     }
-    // Saltar la celebración en una sola acción, por cualquier canal (RNF-16).
-    if (command.type === 'skip' || command.type === 'next') leave();
+    // Saltar la celebración en una sola acción, por cualquier canal (RNF-16). "Ir al inicio" y
+    // "volver" también salen: aquí no hay otra pantalla a la que regresar (RF-14).
+    if (['skip', 'next', 'goHome', 'back'].includes(command.type)) leave();
   });
 
   return (

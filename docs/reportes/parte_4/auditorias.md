@@ -18,6 +18,18 @@
 | Tamaño del bundle | Antes: 120 kB gzip. Después: **90,6 kB** gzip. Receta (4,5 kB), Cocina (5,5 kB), Perfil (4,5 kB), Comunidad (4,2 kB) y Celebración (1,3 kB) van en chunks aparte | Hecho |
 | Sin conexión | Prueba simulada con Playwright (Chromium headless, viewport 360×640, perfil persistente para que cuente el service worker, `context.setOffline(true)`). Resultado: el service worker controla la página y las cachés (`workbox-precache` con 43 entradas y `chef-recipes` con 1) se crean al cargar en línea. Sin conexión funcionaron: recargar `/`; abrir `/receta/REC-001`; pulsar «Empezar a cocinar»; entrar a `/cocinar/REC-001` por navegación directa; avanzar pasos con la flecha derecha y con el botón «Paso siguiente»; volver con la flecha izquierda; iniciar el temporizador con la tecla `t` (el aviso mostró «Temporizador pollo iniciado: 25 minutos»). La barra muestra «Sin conexión · la receta sigue funcionando» y «el asistente no está disponible». Fallas: el fragmento `assets/recognizer-*.js` (reconocimiento de voz, carga diferida y fuera de la caché previa) falla con `ERR_ABORTED`, así que la voz no está disponible sin conexión. Advertencia de consola: AudioContext bloqueado hasta un gesto del usuario, sin impacto. Falta confirmar en teléfono (modo cocina con la red apagada, recetas en caché, alerta de temporizador con sonido y vibración). | Simulada en escritorio; falta confirmar en teléfono |
 
+**Restaurar con atrás/adelante (bfcache).** Lighthouse avisa que la página no se restaura desde la caché de navegación. Es por diseño: mientras la cocina está en uso, el micrófono y la cámara están abiertos (voz y gestos, RF-12), y Chrome no guarda en bfcache una página con un flujo de medios activo. Forzarlo obligaría a cerrar los sensores al salir y a reabrirlos con un nuevo permiso, lo que empeora el uso con las manos ocupadas, así que no se corrige.
+
+**Medición del 30/11/2026 sobre el servidor de desarrollo.** Tres informes de Lighthouse en móvil sobre `http://localhost:5173` (Vite en modo desarrollo: sin minificar y sin service worker, por lo que el rendimiento **no es comparable** con la medición sobre `npm run demo` de arriba y sale peor). Los tres avisan de que IndexedDB puede afectar la carga y de que conviene repetirlos en incógnito. Se conservan como referencia de las categorías que no dependen del empaquetado.
+
+| Página | Rendimiento | Accesibilidad | Mejores prácticas | SEO | Informe |
+|---|---|---|---|---|---|
+| `/` (Inicio) | 48 | 100 | 100 | 91 | [inicio-dev.pdf](lighthouse/inicio-dev.pdf) |
+| `/cocinar/REC-007` (Cocina) | 9 | 100 | 77 | 91 | [cocina-dev.pdf](lighthouse/cocina-dev.pdf) |
+| `/comunidad` (Comunidad) | 25 | 100 | 96 | 91 | [comunidad-dev.pdf](lighthouse/comunidad-dev.pdf) |
+
+La accesibilidad se mantiene en 100 en las tres. El SEO 91 sigue igual porque estas medidas son anteriores a `robots.txt`. La medición final sobre el build, en incógnito, con el teléfono emulado y en las cinco páginas, queda pendiente.
+
 ---
 
 ## 2. WCAG 2.1 AA

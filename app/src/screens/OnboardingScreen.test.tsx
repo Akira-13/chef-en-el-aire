@@ -324,7 +324,20 @@ describe('OnboardingScreen (HU-36)', () => {
 
     await act(async () => void commandBus.emit({ type: 'next' }, 'gesture'));
     await act(async () => void vi.advanceTimersByTime(1000));
-    expect(heading()).toBe('¡Listo para cocinar!');
+    expect(heading()).toBe('Muévete por cualquier pantalla');
+  });
+
+  it('enseña "siguiente / anterior / confirmo" para moverse por cualquier pantalla y el gesto para volver (RF-14, RNF-12)', async () => {
+    await press('Continuar');
+    await press('Continuar');
+    await press('Continuar');
+    expect(heading()).toBe('Muévete por cualquier pantalla');
+    const text = container.textContent ?? '';
+    expect(text).toContain('«siguiente»');
+    expect(text).toContain('«anterior»');
+    expect(text).toContain('«confirmo»');
+    expect(text).toContain('volver');
+    expect(text).toContain('dos dedos en V');
   });
 
   it('la primera pantalla da la bienvenida y explica el uso de micrófono y cámara (HU-36, RNF-11)', () => {
@@ -344,10 +357,10 @@ describe('OnboardingScreen (HU-36)', () => {
 
   it('la interfaz usa íconos y no emojis, con estado de sensores en texto (RF-26)', async () => {
     const emoji = /\p{Extended_Pictographic}|✓/u;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       expect(container.textContent).not.toMatch(emoji);
       expect(container.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-      if (i < 3) await press('Continuar');
+      if (i < 4) await press('Continuar');
     }
   });
 
@@ -358,6 +371,7 @@ describe('OnboardingScreen (HU-36)', () => {
   });
 
   it('se puede completar solo con toques: ningún canal es obligatorio (RF-24)', async () => {
+    await press('Continuar');
     await press('Continuar');
     await press('Continuar');
     await press('Continuar');
