@@ -20,6 +20,7 @@
 
 .change {
   padding: 12px 16px;
+  border-left: 4px solid var(--color-accent);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   color: var(--color-text);
@@ -52,7 +53,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  border: 3px solid var(--color-accent);
+  border: 2px solid var(--color-accent);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   color: var(--color-text);
@@ -81,15 +82,23 @@
   gap: 8px;
 }
 
+.askButton {
+  flex: 1 1 0;
+}
+
+.detailChip {
+  background: var(--color-chip);
+}
+
 .askField {
   flex: 1 1 100%;
 }
 
 .askInput {
   width: 100%;
-  min-height: var(--touch-min);
-  padding: 10px 16px;
-  border: 2px solid var(--color-chip);
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 2px solid var(--color-text-2);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   /* Fija el color: dentro del panel oscuro heredaría el texto claro sobre fondo blanco. */
@@ -114,6 +123,9 @@
 }
 
 .readyCue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--color-have);
   font-weight: 700;
 }

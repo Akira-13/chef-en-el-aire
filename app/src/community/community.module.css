@@ -1,0 +1,276 @@
+/* Comunidad: lista de publicaciones, vista previa de lo que se publica y alias (RF-33 a RF-37).
+   Desde 360 px, con los tokens del tema y objetivos táctiles de al menos 44 px. */
+
+.muted {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Lista ---------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  scroll-margin-top: 72px;
+}
+
+.post[aria-current='true'] {
+  border-color: var(--color-primary);
+}
+
+.postHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.postTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.badges > * {
+  min-height: 36px;
+  padding: 4px 16px;
+}
+
+.changes,
+.comments {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--color-chip);
+}
+
+.reason {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+.comment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--color-chip);
+}
+
+.commentAlias {
+  font-weight: 700;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+/* ---------- Acciones de la publicación ---------- */
+
+.postActions,
+.formActions,
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.half {
+  flex: 1 1 calc(50% - 4px);
+  padding-inline: 12px;
+}
+
+.full {
+  flex: 1 1 100%;
+}
+
+.deleteButton {
+  color: var(--color-accent);
+}
+
+/* «Aplaudiste»: ya hecho, así que se ve como un chip apagado y no como un botón activo. */
+.half:disabled {
+  border-color: transparent;
+  background: var(--color-chip);
+  color: var(--color-text-2);
+  opacity: 1;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-left: 4px solid var(--color-substitute);
+  border-radius: 8px;
+  background: var(--color-chip);
+  font-weight: 700;
+}
+
+.confirm p {
+  margin: 0;
+}
+
+.formActions,
+.confirmActions {
+  flex-wrap: nowrap;
+}
+
+.formActions > :first-child,
+.confirmActions > :first-child {
+  flex: 1 1 auto;
+  padding-inline: 20px;
+}
+
+.formActions > :last-child,
+.confirmActions > :last-child {
+  flex: 0 1 auto;
+  padding-inline: 24px;
+}
+
+/* En la vista previa de compartir, «Cancelar» es un botón de fondo chip, no solo texto. */
+.formActions > .cancelChip {
+  flex: 1 1 0;
+  background: var(--color-chip);
+  color: var(--color-text);
+}
+
+/* ---------- Formularios ---------- */
+
+.aliasForm,
+.commentForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.textInput {
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid var(--color-text-2);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+.textInput::placeholder {
+  color: var(--color-text-2);
+  opacity: 1;
+}
+
+textarea.textInput {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.fieldError {
+  margin: 0;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--touch-min);
+  font-weight: 600;
+}
+
+.checkbox input {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--color-primary);
+}
+
+/* ---------- Vista previa ---------- */
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.previewTitle {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* Sobre el fondo de la celebración, la vista previa es una tarjeta blanca de texto oscuro. */
+.previewPlain {
+  border: none;
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+/* Estado tras compartir o publicar: aviso con ícono. */
+.shareStatus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  font-size: var(--text-md);
+}
+
+.shareSent {
+  border-left-color: var(--color-have);
+}
+
+.shareSent svg {
+  color: var(--color-have);
+}

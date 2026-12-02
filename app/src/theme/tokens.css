@@ -20,6 +20,9 @@
   --color-cork: #8b694e;
   --color-on-dark: #fff3e6;
   --color-focus: #2b2118;
+  /* Pista de la barra de progreso y separadores de listas: decorativos, nunca llevan texto. */
+  --color-track: #eadfd2;
+  --color-divider: #eadfd2;
 
   --font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* Escala general según el tamaño de fuente del perfil (RF-25). */
@@ -67,4 +70,13 @@
   --color-substitute: #74520e;
   --color-cork: #684e3a;
   --color-focus: #000000;
+}
+
+/* Horizontal en teléfono: la pantalla es baja y estrecha el margen lateral y el ancho máximo
+   para dar más ancho al paso. El tamaño del texto del paso no cambia (RNF-07). */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --gutter: 12px;
+    --content-max: 720px;
+  }
 }

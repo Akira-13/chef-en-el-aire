@@ -2,6 +2,7 @@
 // de lo que el sistema infiere con el uso (`learned`): lo explícito siempre tiene prioridad.
 // Los valores de dominio se conservan como en datos/perfiles.json.
 
+import type { Feeling } from '../commands';
 import type { AllergenCategory } from './recipe';
 
 export type SkillLevel = 'novato' | 'intermedio' | 'avanzado';
@@ -12,7 +13,8 @@ export type GestureId =
   | 'deslizar_anterior'
   | 'palma_abierta_pausar'
   | 'pulgar_arriba_confirmar'
-  | 'mano_alzada_ayuda';
+  | 'mano_alzada_ayuda'
+  | 'victoria_volver';
 export type FontSize = 'normal' | 'grande' | 'extragrande';
 export type Verbosity = 'breve' | 'detallada';
 export type GestureSensitivity = 'normal' | 'alta_tolerancia';
@@ -72,6 +74,26 @@ export interface AcceptedSubstitution {
   substitute: string;
 }
 
+/** Paso en el que el usuario tuvo dificultad (CA-24.3). */
+export interface DifficultStep {
+  recipeId: string;
+  stepNumber: number;
+}
+
+/**
+ * De dónde salió un dato aprendido, para mostrarlo en "lo que aprendí de ti" (CA-25.1).
+ * `key` identifica el dato, por ejemplo "acceptedSubstitutions:leche evaporada".
+ */
+export interface LearnedOrigin {
+  key: string;
+  /** Tipo de evento que lo originó, por ejemplo "substitutionAccepted". */
+  event: string;
+  /** Fecha en formato AAAA-MM-DD. */
+  date: string;
+  /** Detalle legible del origen, por ejemplo "repetiste el paso 4 tres veces" (RF-42). */
+  detail?: string;
+}
+
 export interface LearnedData {
   likes: string[];
   dislikes: string[];
@@ -79,12 +101,34 @@ export interface LearnedData {
   skipsFullReading?: boolean;
   frequentQueries?: string[];
   frequentExplanations?: string[];
+  /** Sustituciones que el usuario rechazó: no se vuelven a proponer primero (CA-24.2). */
+  rejectedSubstitutions?: AcceptedSubstitution[];
+  difficultSteps?: DifficultStep[];
+  /** Recetas seguidas en las que saltó la lectura completa (CA-24.1). */
+  readingSkipStreak?: string[];
+  origins?: LearnedOrigin[];
+}
+
+/** Última emoción del usuario, declarada o inferida del uso (CA-24.3, RF-42). */
+export interface DeclaredFeeling {
+  feeling: Feeling;
+  date: string;
+  /** Si la persona la dijo o el sistema la infirió del uso (RF-42). Si falta, se declaró. */
+  source?: 'declared' | 'inferred';
+  /** Fecha y hora ISO, para saber si sigue vigente en la sesión (CA-33.2). */
+  at?: string;
 }
 
 export interface EmotionalPrefs {
   assistantTone: string;
   celebration: CelebrationStyle;
   ambientMusic: string;
+  lastFeeling?: DeclaredFeeling;
+}
+
+export interface CommunityPrefs {
+  /** Alias público en la Comunidad; nunca el nombre real (RF-33). */
+  alias: string;
 }
 
 export interface HistoryEntry {
@@ -110,4 +154,6 @@ export interface Profile {
   pantry: string[];
   history: HistoryEntry[];
   rooms: string[];
+  /** Datos de la Comunidad; falta hasta que la persona elige un alias. */
+  community?: CommunityPrefs;
 }

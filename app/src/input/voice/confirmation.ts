@@ -6,7 +6,7 @@ import { commandBus } from '../../core/commandBus';
 import { getCommandContext } from '../../core/commandContext';
 import { metrics } from '../../core/metrics';
 import { output, profileService } from '../../core/services';
-import { showHint } from '../../output';
+import { clearHint, showHint } from '../../output';
 import { gestureFor } from '../help';
 import { isNo, isYes, needsConfirmation } from './answers';
 import type { VoiceExtra } from './recognizer';
@@ -25,6 +25,8 @@ interface Pending {
   command: Command;
   extra: VoiceExtra;
   timer: number;
+  /** Aviso en pantalla de qué orden confirma el pulgar arriba. */
+  hintId?: number;
 }
 
 export function createConfirmation() {
@@ -33,7 +35,10 @@ export function createConfirmation() {
 
   function clearPending(): Pending | null {
     const current = pending;
-    if (current) window.clearTimeout(current.timer);
+    if (current) {
+      window.clearTimeout(current.timer);
+      if (current.hintId !== undefined) clearHint(current.hintId);
+    }
     pending = null;
     return current;
   }
@@ -48,24 +53,27 @@ export function createConfirmation() {
   function fail(): void {
     const current = clearPending();
     if (!current) return;
+    countFailure('No hice nada. Repite la orden con «chef».', current.command);
+  }
+
+  /** Cuenta un fallo de voz y, al segundo seguido, sugiere el canal alterno (RF-19). */
+  function countFailure(message: string, command?: Command): void {
     failures++;
     void profileService.recordEvent({ type: 'commandFailed', channel: 'voice' });
     if (failures < FAILURES_BEFORE_HINT) {
-      output.announce({ text: 'No hice nada. Repite la orden con «chef».', kind: 'info' });
+      output.announce({ text: message, kind: 'info' });
       return;
     }
     failures = 0;
-    suggestOtherChannel(current.command);
+    suggestOtherChannel(command);
   }
 
-  function suggestOtherChannel(command: Command): void {
-    const hint = gestureFor(
-      command.type,
-      getCommandContext(),
-      profileService.getProfile().accessibility,
-    );
+  function suggestOtherChannel(command?: Command): void {
+    const hint =
+      command &&
+      gestureFor(command.type, getCommandContext(), profileService.getProfile().accessibility);
     const base = 'No te entiendo bien. Puedes usar un gesto o tocar la pantalla.';
-    if (!hint) {
+    if (!command || !hint) {
       output.announce({ text: base, kind: 'info' });
       return;
     }
@@ -88,11 +96,20 @@ export function createConfirmation() {
       }
       const gestures = profileService.getProfile().accessibility.activeInputs.includes('gestos');
       pending = { command, extra, timer: window.setTimeout(fail, CONFIRM_TIMEOUT_MS) };
+      // Un pulgar arriba confirma esta orden de voz, no la del paso: que se vea cuál es.
+      if (gestures)
+        pending.hintId = showHint('thumbs-up', `Pulgar arriba: ${COMMAND_LABELS[command.type]}`);
       output.announce({
         text: `¿Dijiste «${text}»? Di «sí»${gestures ? ' o haz pulgar arriba' : ''}.`,
         short: `¿Dijiste «${text}»?`,
         kind: 'info',
       });
+    },
+
+    /** Frase que no es ninguna orden, en una pantalla sin preguntas libres (RF-19). */
+    notUnderstood(): void {
+      clearPending();
+      countFailure('No entendí. Di «chef, ayuda» para saber qué puedes decir.');
     },
 
     /** Respuesta hablada a la confirmación; true si la consumió. */
@@ -104,16 +121,17 @@ export function createConfirmation() {
       return true;
     },
 
-    /** Pulgar arriba mientras se espera la confirmación; true si la consumió. */
-    gesture(command: Command): boolean {
-      if (!pending) return false;
+    /** Pulgar arriba mientras se espera la confirmación; devuelve la orden de voz que confirmó. */
+    gesture(command: Command): Command | null {
+      if (!pending) return null;
       const thumbUp =
         command.type === 'confirm' ||
         command.type === 'dismissAlert' ||
         (command.type === 'rate' && command.value === 'up');
-      if (!thumbUp) return false;
+      if (!thumbUp) return null;
+      const confirmed = pending.command;
       accept();
-      return true;
+      return confirmed;
     },
 
     dispose(): void {

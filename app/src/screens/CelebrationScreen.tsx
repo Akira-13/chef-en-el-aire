@@ -7,11 +7,13 @@ import { useNavigate, useParams } from 'react-router';
 import { celebrationPlan } from '../cooking/progress';
 import { commandBus, useCommands } from '../core/commandBus';
 import { enterScreen } from '../core/commandContext';
+import { ShareAchievementButton } from '../community/ShareAchievementButton';
 import { useRecipe } from '../core/recipes';
 import { output, profileService, useProfile } from '../core/services';
-import { Button, IconButton, Screen } from '../ui';
-import { recipeArt } from '../ui/labels';
-import styles from './screens.module.css';
+import { Button, Icon, IconButton, Screen } from '../ui';
+import { recipeIcon } from '../ui/labels';
+import styles from './celebration.module.css';
+import shared from './shared.module.css';
 
 // Valoración que se guarda en el historial al calificar con el pulgar.
 const RATING_BY_THUMB = { up: 5, down: 2 } as const;
@@ -80,8 +82,9 @@ export function CelebrationScreen() {
       });
       output.announce({ text: '¡Gracias! Lo tendré en cuenta.', kind: 'info' });
     }
-    // Saltar la celebración en una sola acción, por cualquier canal (RNF-16).
-    if (command.type === 'skip' || command.type === 'next') leave();
+    // Saltar la celebración en una sola acción, por cualquier canal (RNF-16). "Ir al inicio" y
+    // "volver" también salen: aquí no hay otra pantalla a la que regresar (RF-14).
+    if (['skip', 'next', 'goHome', 'back'].includes(command.type)) leave();
   });
 
   return (
@@ -90,7 +93,7 @@ export function CelebrationScreen() {
       background="primary"
       footer={
         <>
-          <Button variant="secondary" size="lg" block onClick={leave}>
+          <Button variant="secondary" size="lg" block className={styles.home} onClick={leave}>
             Volver a inicio
           </Button>
           <Button variant="ghost" className={styles.skip} onClick={leave}>
@@ -101,37 +104,47 @@ export function CelebrationScreen() {
     >
       <Confetti pieces={plan.confetti} durationMs={plan.durationMs} />
       <div className={styles.celebrationBody}>
-        <div className={styles.hero}>
-          <span className={styles.heroArt} aria-hidden="true">
-            🎉
-          </span>
-          {recipe && (
-            <span className={styles.heroArt} aria-hidden="true">
-              {recipeArt(recipe.id)}
+        <div className={shared.hero}>
+          <span className={styles.dish} aria-hidden="true">
+            <Icon name={recipe ? recipeIcon(recipe.id) : 'cooking-pot'} size={56} />
+            <span className={styles.badge}>
+              <Icon name="party-popper" size={20} />
             </span>
-          )}
+          </span>
           <h1 className={styles.celebrationText}>{recipe?.celebration ?? '¡Listo!'}</h1>
-          <p className={styles.celebrationNote}>Guardado en tu historial</p>
+          <p className={styles.saved}>
+            <Icon name="history" size={18} aria-hidden="true" />
+            Guardado en tu historial
+          </p>
         </div>
-        <p className={styles.celebrationNote}>¿Te gustó?</p>
-        <div className={styles.ratingRow}>
-          <IconButton
-            aria-label="Me gustó"
-            aria-pressed={rating === 'up'}
-            size={64}
-            onClick={() => commandBus.emit({ type: 'rate', value: 'up' }, 'touch')}
-          >
-            👍
-          </IconButton>
-          <IconButton
-            aria-label="No me gustó"
-            aria-pressed={rating === 'down'}
-            size={64}
-            onClick={() => commandBus.emit({ type: 'rate', value: 'down' }, 'touch')}
-          >
-            👎
-          </IconButton>
-        </div>
+        <section className={styles.ratingCard} aria-label="Valoración">
+          <p className={styles.ratingTitle}>¿Te gustó?</p>
+          <div className={styles.ratingRow}>
+            <IconButton
+              aria-label="Me gustó"
+              aria-pressed={rating === 'up'}
+              size={64}
+              icon="thumbs-up"
+              className={styles.thumb}
+              onClick={() => commandBus.emit({ type: 'rate', value: 'up' }, 'touch')}
+            />
+            <IconButton
+              aria-label="No me gustó"
+              aria-pressed={rating === 'down'}
+              size={64}
+              icon="thumbs-down"
+              className={styles.thumb}
+              onClick={() => commandBus.emit({ type: 'rate', value: 'down' }, 'touch')}
+            />
+          </div>
+        </section>
+        {recipe && (
+          <ShareAchievementButton
+            recipeId={recipe.id}
+            recipeName={recipe.name}
+            rating={rating ?? undefined}
+          />
+        )}
       </div>
     </Screen>
   );

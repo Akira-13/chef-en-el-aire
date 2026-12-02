@@ -12,12 +12,14 @@ import {
   type Feeling,
   type Recipe,
   type Step,
+  type StepView,
 } from '@chef/shared';
 import { assistantClient } from '../core/assistantClient';
 import { commandBus, useCommands } from '../core/commandBus';
 import { metrics } from '../core/metrics';
 import { output, profileService, useProfile } from '../core/services';
-import { Button } from '../ui';
+import { currentFeeling } from '../profile/feeling';
+import { Button, Icon, Notice } from '../ui';
 import styles from './assistant.module.css';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -64,6 +66,18 @@ const FEELING_SUPPORT: Record<Feeling, { message: string; offerPause: boolean }>
   happy: { message: '¡Qué bien! Sigue así, lo estás haciendo muy bien.', offerPause: false },
 };
 
+// Si la emoción la infirió la app y no la dijo la persona, el apoyo solo sugiere: nunca afirma lo
+// que siente (RF-42).
+const INFERRED_SUPPORT: Record<Exclude<Feeling, 'happy'>, string> = {
+  nervous: 'Parece que este paso cuesta un poco. No hay apuro, respira hondo si quieres.',
+  tired: 'Parece que este paso cuesta. Puedes tomarte un respiro cuando quieras.',
+  confused: 'Parece que este paso cuesta. Si quieres, di «explícame» y lo vemos con calma.',
+};
+
+function supportMessage(feeling: Feeling, soft: boolean): string {
+  return soft && feeling !== 'happy' ? INFERRED_SUPPORT[feeling] : FEELING_SUPPORT[feeling].message;
+}
+
 const PAUSE_OFFER = '¿Quieres pausar un momento? Di «pausa» o pulsa el botón.';
 
 // "maní", "maní y leche", "maní, leche y huevo".
@@ -90,6 +104,16 @@ function AllergenNotice({ warnings }: { warnings: AllergenCategory[] }) {
   );
 }
 
+/** El paso tal como lo ve el usuario, con las sustituciones y porciones de la receta adaptada. */
+function viewOf(recipe: Recipe, step: Step): StepView {
+  return {
+    servings: recipe.servings,
+    text: step.text,
+    ...(step.warning && { warning: step.warning }),
+    ...(step.readyCue && { readyCue: step.readyCue }),
+  };
+}
+
 export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
   const profile = useProfile();
   const online = useOnlineStatus();
@@ -100,15 +124,22 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
   const busy = useRef(false);
   // El apoyo afectivo va aparte de la respuesta para no pisarla; `paused` sigue los comandos
   // pause y resume de cualquier canal.
-  const [feeling, setFeeling] = useState<Feeling | null>(null);
+  const [support, setSupport] = useState<{ feeling: Feeling; soft: boolean } | null>(null);
   const [paused, setPaused] = useState(false);
   // RF-41, CA-33.1: el último ánimo declarado viaja con cada pregunta para que el asistente ajuste
   // el tono. A diferencia del mensaje de apoyo, no se borra al cambiar de paso: quien está
   // nervioso lo sigue estando. Se olvida al declarar que está contento o al cambiar de receta.
   const declaredFeeling = useRef<Feeling | null>(null);
+  // RF-42, CA-33.2: la emoción reciente del perfil (declarada o inferida) también cuenta, pero
+  // quien dice que está contento la anula, y su apoyo se muestra una sola vez por sesión.
+  const profileFeelingIgnored = useRef(false);
+  const supportShown = useRef(false);
+  const recentFeeling = currentFeeling(profile);
 
   useEffect(() => {
     declaredFeeling.current = null;
+    profileFeelingIgnored.current = false;
+    supportShown.current = false;
   }, [recipe.id]);
 
   useEffect(() => {
@@ -116,8 +147,18 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
     busy.current = false;
     setState({ phase: 'idle' });
     setQuestion('');
-    setFeeling(null);
+    setSupport(null);
   }, [recipe.id, step.number]);
+
+  // CA-33.2: al abrir el asistente con una emoción reciente y no contenta, se ofrece apoyo una vez.
+  const recentKind = recentFeeling?.feeling;
+  const recentSoft = recentFeeling?.source === 'inferred';
+  useEffect(() => {
+    if (!recentKind || recentKind === 'happy') return;
+    if (supportShown.current || profileFeelingIgnored.current) return;
+    supportShown.current = true;
+    showSupport(recentKind, recentSoft);
+  }, [recentKind, recentSoft, recipe.id]);
 
   // RNF-03: "Pensando…" cuenta como mostrado cuando ya se pintó, no cuando se pidió.
   useEffect(() => {
@@ -147,8 +188,9 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
   }
 
   // Cierra la medición y dice si la respuesta sigue vigente para este paso.
-  function finish(id: number, status: string): boolean {
-    metrics.end('llm.response', METRIC_KEY, { status });
+  // El proveedor permite separar el umbral remoto (≤ 8 s) del local (≤ 15 s) en el informe.
+  function finish(id: number, status: string, provider?: string | null): boolean {
+    metrics.end('llm.response', METRIC_KEY, { status, ...(provider && { provider }) });
     if (id !== requestId.current) return false;
     busy.current = false;
     return true;
@@ -164,17 +206,20 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
     if (!trimmed) return;
     const id = begin();
     if (id === null) return;
+    const feeling = activeFeeling();
     const request: AskRequest = {
       recipeId: recipe.id,
       stepNumber: step.number,
       question: trimmed,
       skillLevel: profile.skillLevel,
       tone: profile.emotional.assistantTone,
-      ...(declaredFeeling.current && { feeling: declaredFeeling.current }),
+      ...(feeling && { feeling }),
       constraints,
+      stepView: viewOf(recipe, step),
     };
     const response = await assistantClient.ask(request);
-    if (!finish(id, response.status)) return;
+    if (!finish(id, response.status, response.status === 'ok' ? response.provider : undefined))
+      return;
     if (response.status === 'unavailable') {
       showUnavailable(response.message);
       return;
@@ -201,14 +246,18 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
     });
     const id = begin();
     if (id === null) return;
+    const feeling = activeFeeling();
     const request: ExplainRequest = {
       recipeId: recipe.id,
       stepNumber: step.number,
       skillLevel: profile.skillLevel,
+      ...(feeling && { feeling }),
       constraints,
+      stepView: viewOf(recipe, step),
     };
     const response = await assistantClient.explain(request);
-    if (!finish(id, response.status)) return;
+    if (!finish(id, response.status, response.status === 'ok' ? response.provider : undefined))
+      return;
     if (response.status === 'unavailable') {
       showUnavailable(response.message);
       return;
@@ -236,10 +285,26 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
     setState({ ...current, detailShown: true });
   }
 
-  function support(declared: Feeling) {
-    const { message, offerPause } = FEELING_SUPPORT[declared];
-    setFeeling(declared);
+  // La emoción que viaja al asistente: la declarada aquí, o si no la reciente del perfil.
+  function activeFeeling(): Feeling | undefined {
+    if (declaredFeeling.current) return declaredFeeling.current;
+    if (profileFeelingIgnored.current) return undefined;
+    const recent = currentFeeling(profile)?.feeling;
+    return recent && recent !== 'happy' ? recent : undefined;
+  }
+
+  function declare(declared: Feeling) {
     declaredFeeling.current = declared === 'happy' ? null : declared;
+    profileFeelingIgnored.current = declared === 'happy';
+    // Ya se apoyó a la persona en esta sesión: el apoyo del perfil no se repite.
+    supportShown.current = true;
+    showSupport(declared, false);
+  }
+
+  function showSupport(shown: Feeling, soft: boolean) {
+    const message = supportMessage(shown, soft);
+    const { offerPause } = FEELING_SUPPORT[shown];
+    setSupport({ feeling: shown, soft });
     output.announce({
       text: offerPause && !paused ? `${message} ${PAUSE_OFFER}` : message,
       short: message,
@@ -249,9 +314,13 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
 
   // La voz, el gesto o el teclado piden lo mismo que los botones (RF-24).
   useCommands((event) => {
-    if (event.command.type === 'ask') void ask(event.command.question);
+    if (event.command.type === 'ask') {
+      // Se ve lo que entendió el reconocimiento, para saber si falló la voz o la pregunta.
+      setQuestion(event.command.question);
+      void ask(event.command.question);
+    }
     if (event.command.type === 'explain') void explain();
-    if (event.command.type === 'feeling') support(event.command.feeling);
+    if (event.command.type === 'feeling') declare(event.command.feeling);
     if (event.command.type === 'pause') setPaused(true);
     if (event.command.type === 'resume') setPaused(false);
   });
@@ -262,7 +331,12 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
   }
 
   const loading = state.phase === 'loading';
-  const feelingSupport = feeling ? FEELING_SUPPORT[feeling] : null;
+  const feelingSupport = support
+    ? {
+        offerPause: FEELING_SUPPORT[support.feeling].offerPause,
+        message: supportMessage(support.feeling, support.soft),
+      }
+    : null;
 
   return (
     <section aria-label="Asistente" className={styles.panel}>
@@ -277,12 +351,18 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
             onChange={(event) => setQuestion(event.target.value)}
           />
         </label>
-        <Button type="submit" disabled={!online || loading || !question.trim()}>
+        <Button
+          type="submit"
+          className={styles.askButton}
+          disabled={!online || loading || !question.trim()}
+        >
           Preguntar
         </Button>
         <Button
           type="button"
           variant="secondary"
+          icon="sparkles"
+          className={styles.askButton}
           aria-label="Más: explícame este paso"
           disabled={!online || loading}
           onClick={() => void explain()}
@@ -291,9 +371,9 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
         </Button>
       </form>
 
-      {!online && <p role="status">{OFFLINE_MESSAGE}</p>}
-      {loading && <p role="status">Pensando…</p>}
-      {state.phase === 'unavailable' && <p role="status">{state.message}</p>}
+      {!online && <Notice role="status">{OFFLINE_MESSAGE}</Notice>}
+      {loading && <Notice role="status">Pensando…</Notice>}
+      {state.phase === 'unavailable' && <Notice role="status">{state.message}</Notice>}
 
       {state.phase === 'answer' && (
         <div className={styles.answer}>
@@ -301,7 +381,12 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
           <p>{state.text}</p>
           {state.detailShown && <p>{state.moreDetail}</p>}
           {state.moreDetail && !state.detailShown && (
-            <Button type="button" variant="ghost" onClick={() => showDetail(state)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className={styles.detailChip}
+              onClick={() => showDetail(state)}
+            >
               Más detalle
             </Button>
           )}
@@ -318,6 +403,7 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
               <Button
                 type="button"
                 variant="secondary"
+                icon="pause"
                 onClick={() => commandBus.emit({ type: 'pause' }, 'touch')}
               >
                 Pausar un momento
@@ -330,7 +416,10 @@ export function AssistantPanel({ recipe, step }: AssistantPanelProps) {
         <div className={styles.answer}>
           <AllergenNotice warnings={state.allergenWarnings} />
           <p>{state.text}</p>
-          <p className={styles.readyCue}>✨ {state.readyCue}</p>
+          <p className={styles.readyCue}>
+            <Icon name="sparkles" size={20} />
+            {state.readyCue}
+          </p>
           {state.suggested && <p className={styles.note}>Sugerencia del asistente</p>}
         </div>
       )}

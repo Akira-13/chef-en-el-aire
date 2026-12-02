@@ -2,8 +2,20 @@
 // tipo Recipe con la misma función que usa el recetario (CA-04.3). Si algo no valida, lanza un
 // error y el selector lo cuenta como falla del proveedor para probar el alterno.
 
-import { toRecipe, type Recipe, type RecipeChange } from '@chef/shared';
-import { adaptationSchema, answerSchema, explanationSchema, toRecipeChange } from './schemas';
+import {
+  toRecipe,
+  type Command,
+  type CommandType,
+  type Recipe,
+  type RecipeChange,
+} from '@chef/shared';
+import {
+  adaptationSchema,
+  answerSchema,
+  explanationSchema,
+  intentAnswerSchema,
+  toRecipeChange,
+} from './schemas';
 
 export interface ParsedAdaptation {
   recipe: Recipe;
@@ -88,4 +100,41 @@ export function parseAnswer(text: string, maxSentences: number): ParsedAnswer {
 export function parseExplanation(text: string): ParsedExplanation {
   const data = validate(explanationSchema, text);
   return { explanation: data.explicacion, readyCue: data.pista_listo };
+}
+
+// Los modelos suelen poner `null` en los campos opcionales que no usan: se quitan para que el
+// esquema los trate como ausentes.
+function dropNulls(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(dropNulls);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, v]) => v !== null)
+        .map(([k, v]) => [k, dropNulls(v)]),
+    );
+  }
+  return value;
+}
+
+/**
+ * Comando que dice el modelo, o `null` si la frase no corresponde a ninguna acción o algo no
+ * valida. Tres capas: que sea un `Command` válido, que su tipo esté en `allowed` y que no sea
+ * `confirm`, que desbloquearía un alérgeno y solo puede darlo el usuario por voz (CA-06.2).
+ */
+export function parseIntent(text: string, allowed: readonly CommandType[]): Command | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(extractJson(text));
+  } catch {
+    return null;
+  }
+  const answer =
+    json && typeof json === 'object' && 'comando' in json
+      ? { comando: json.comando === null ? null : dropNulls(json.comando) }
+      : json;
+  const parsed = intentAnswerSchema.safeParse(answer);
+  if (!parsed.success) return null;
+  const command = parsed.data.comando;
+  if (!command || command.type === 'confirm' || !allowed.includes(command.type)) return null;
+  return command;
 }

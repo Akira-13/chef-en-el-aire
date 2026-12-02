@@ -2,12 +2,12 @@
 // comida no espera aunque el usuario navegue (RF-16). La alerta es visual, sonora y persistente
 // hasta que se confirma por cualquier canal (RF-17, CA-20.1).
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { commandBus, useCommands } from '../core/commandBus';
 import { updateCommandContext } from '../core/commandContext';
 import { metrics } from '../core/metrics';
 import { output, useProfile } from '../core/services';
-import { Button, cx } from '../ui';
+import { Button, cx, Icon } from '../ui';
 import { notifyTimerDone, vibrate } from './backgroundAlert';
 import styles from './cooking.module.css';
 import {
@@ -32,7 +32,7 @@ function checkExpired(): void {
   }
 }
 
-interface TimerAlertProps {
+export interface TimerAlertProps {
   timer: Timer;
   /** Alertas que esperan después de esta. */
   pending: number;
@@ -40,15 +40,24 @@ interface TimerAlertProps {
   flash: boolean;
 }
 
-function TimerAlert({ timer, pending, fullScreen, flash }: TimerAlertProps) {
+export function TimerAlert({ timer, pending, fullScreen, flash }: TimerAlertProps) {
   const button = useRef<HTMLButtonElement>(null);
 
-  // El foco vuelve a donde estaba cuando se confirma la alerta (RNF-08).
+  // El foco pasa al botón al abrirse y vuelve a donde estaba cuando se confirma (RNF-08, RF-24).
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     button.current?.focus();
     return () => previous?.focus?.();
   }, []);
+
+  // En pantalla completa el diálogo es modal: el único control es «Listo», así que el Tab no
+  // puede sacar el foco hacia el contenido de detrás (WCAG 2.4.3).
+  function keepFocusInside(event: KeyboardEvent<HTMLDivElement>) {
+    if (fullScreen && event.key === 'Tab') {
+      event.preventDefault();
+      button.current?.focus();
+    }
+  }
 
   return (
     <div
@@ -56,27 +65,31 @@ function TimerAlert({ timer, pending, fullScreen, flash }: TimerAlertProps) {
       aria-modal={fullScreen}
       aria-labelledby="timer-alert-title"
       aria-describedby="timer-alert-hint"
+      onKeyDown={keepFocusInside}
       className={cx(
         styles.alert,
         fullScreen ? styles.alertFull : styles.alertBanner,
         flash && styles.alertFlash,
       )}
     >
-      <span className={styles.alertIcon} aria-hidden="true">
-        ⏰
-      </span>
+      <Icon name="alarm-clock" size={fullScreen ? 80 : 56} className={styles.alertIcon} />
       <h2 id="timer-alert-title" className={styles.alertTitle}>
         ¡Terminó {timer.name}!
       </h2>
-      <p>Temporizador de {formatSpokenDuration(timer.durationSeconds)}</p>
+      <p className={styles.alertText}>
+        Temporizador de {formatSpokenDuration(timer.durationSeconds)}
+      </p>
       {pending > 0 && (
-        <p>{pending === 1 ? 'Hay 1 alerta más' : `Hay ${pending} alertas más`} después de esta.</p>
+        <p className={styles.alertMore}>
+          {pending === 1 ? 'Hay 1 alerta más' : `Hay ${pending} alertas más`} después de esta.
+        </p>
       )}
       <Button
         ref={button}
         variant="secondary"
         size="lg"
         block
+        className={styles.alertButton}
         onClick={() => commandBus.emit({ type: 'dismissAlert' }, 'touch')}
       >
         Listo

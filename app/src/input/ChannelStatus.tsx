@@ -1,5 +1,6 @@
 // Indicadores de micrófono y cámara activos, con control para apagarlos (RF-21, CA-16.2).
 
+import { Icon } from '../ui/icons';
 import { commandBus } from '../core/commandBus';
 import { output, useProfile } from '../core/services';
 import { setChannels, useChannelStore } from './channelStore';
@@ -21,7 +22,6 @@ export function ChannelStatus() {
       output.announce({ text: 'Voz desactivada.', kind: 'info' });
       return;
     }
-    const askedAt = performance.now();
     if (await requestMicrophone()) {
       setChannels({ voiceEnabled: true });
       output.announce({
@@ -30,18 +30,20 @@ export function ChannelStatus() {
       });
     } else {
       setChannels({ voice: 'error' });
-      reportFallback('not-allowed', askedAt);
+      reportFallback('not-allowed');
     }
   }
 
   const voiceLabel = !voiceEnabled
     ? 'Activar voz'
     : voice === 'error'
-      ? 'Voz no disponible'
+      ? 'Sin voz'
       : wakeArmed
         ? 'Te escucho…'
         : `Di «${WAKE_WORD}…»`;
 
+  // Texto largo para lectores de pantalla y texto corto para la pastilla, que a 360 px debe caber
+  // junto a la otra y al botón de salir.
   const cameraLabel =
     gesturesLockedUntil > 0
       ? 'Gestos bloqueados'
@@ -52,6 +54,7 @@ export function ChannelStatus() {
           : camera === 'error'
             ? 'Cámara no disponible'
             : 'Cámara apagada';
+  const cameraShort = camera === 'starting' ? 'Abriendo' : cameraLabel;
 
   return (
     <div className={styles.status}>
@@ -61,11 +64,10 @@ export function ChannelStatus() {
           className={styles.pill}
           data-state={voiceEnabled ? voice : 'off'}
           data-armed={wakeArmed || undefined}
-          aria-pressed={voiceEnabled}
           aria-label={voiceEnabled ? 'Desactivar voz' : 'Activar voz'}
           onClick={() => void toggleVoice()}
         >
-          <span aria-hidden="true">🎙️</span>
+          <Icon name="mic" size={16} />
           <span className={styles.pillText}>{voiceLabel}</span>
         </button>
       )}
@@ -74,14 +76,13 @@ export function ChannelStatus() {
           type="button"
           className={styles.pill}
           data-state={cameraUserOff ? 'off' : camera}
-          aria-pressed={!cameraUserOff}
           aria-label={cameraUserOff ? 'Encender cámara' : `${cameraLabel}. Apagar cámara`}
           onClick={() =>
             commandBus.emit({ type: cameraUserOff ? 'cameraOn' : 'cameraOff' }, 'touch')
           }
         >
-          <span aria-hidden="true">📷</span>
-          <span className={styles.pillText}>{cameraUserOff ? 'Cámara apagada' : cameraLabel}</span>
+          <Icon name="camera" size={16} />
+          <span className={styles.pillText}>{cameraUserOff ? 'Cámara apagada' : cameraShort}</span>
         </button>
       )}
     </div>

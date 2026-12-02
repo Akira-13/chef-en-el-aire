@@ -20,12 +20,24 @@ import {
   type DietaryConstraints,
   type ExplainRequest,
   type ExplainResponse,
+  type IntentRequest,
+  type IntentResponse,
+  type Recipe,
   type RecipeChange,
+  type Step,
+  type StepView,
 } from '@chef/shared';
 import { getRecipe } from '../data/recipes';
 import { AssistantUnavailableError, type ProviderSelector } from '../llm/ProviderSelector';
-import { parseAdaptation, parseAnswer, parseExplanation } from './parser';
-import { buildAdaptPrompt, buildAskPrompt, buildExplainPrompt, maxSentences } from './prompts';
+import { parseAdaptation, parseAnswer, parseExplanation, parseIntent } from './parser';
+import {
+  buildAdaptPrompt,
+  buildAskPrompt,
+  buildExplainPrompt,
+  buildIntentPrompt,
+  maxSentences,
+} from './prompts';
+import { COMMAND_TYPES, SCREEN_IDS } from './schemas';
 
 const unavailable: AssistantUnavailable = {
   status: 'unavailable',
@@ -67,6 +79,28 @@ function findAnswerWarnings(
 
 // Las restricciones son opcionales: sin ellas el modelo no sabe qué alérgenos evitar, por eso la
 // interfaz las envía siempre que conoce el perfil (RF-07).
+const stepViewSchema = z.object({
+  servings: z.number().int().positive().max(100),
+  text: z.string().trim().min(1).max(2000),
+  warning: z.string().max(500).optional(),
+  readyCue: z.string().max(500).optional(),
+});
+
+// Si el usuario adaptó la receta, el paso que ve difiere del de los datos (RF-06).
+function withStepView(recipe: Recipe, step: Step, view?: StepView): { recipe: Recipe; step: Step } {
+  if (!view) return { recipe, step };
+  const { warning, readyCue, ...rest } = step;
+  return {
+    recipe: { ...recipe, servings: view.servings },
+    step: {
+      ...rest,
+      text: view.text,
+      ...(view.warning && { warning: view.warning }),
+      ...(view.readyCue && { readyCue: view.readyCue }),
+    },
+  };
+}
+
 const askRequestSchema = z.object({
   recipeId: z.string().min(1),
   stepNumber: z.number().int().positive(),
@@ -75,20 +109,47 @@ const askRequestSchema = z.object({
   tone: z.string().max(100).optional(),
   feeling: z.enum(['nervous', 'tired', 'confused', 'happy']).optional(),
   constraints: constraintsSchema.optional(),
+  stepView: stepViewSchema.optional(),
 });
 
 const explainRequestSchema = z.object({
   recipeId: z.string().min(1),
   stepNumber: z.number().int().positive(),
   skillLevel: skillLevelSchema,
+  feeling: z.enum(['nervous', 'tired', 'confused', 'happy']).optional(),
   constraints: constraintsSchema.optional(),
+  stepView: stepViewSchema.optional(),
 });
+
+const intentRequestSchema = z.object({
+  text: z.string().trim().min(1).max(300),
+  screen: z.enum(SCREEN_IDS),
+  allowed: z.array(z.enum(COMMAND_TYPES)).max(COMMAND_TYPES.length),
+  stepNumber: z.number().int().positive().optional(),
+  suggestions: z.array(z.string().trim().min(1).max(100)).max(5).optional(),
+});
+
+// Una intención lenta ya no sirve (RNF-01): límite propio, más corto que el de la configuración.
+const INTENT_TIMEOUT_MS = 3500;
+const INTENT_OPTIONS = { json: true, temperature: 0, maxTokens: 150 } as const;
 
 // Respuestas cortas: la voz las lee en voz alta y RNF-03 pide ≤ 8 s con el proveedor remoto.
 const ANSWER_OPTIONS = { json: true, temperature: 0.3, maxTokens: 400 } as const;
 
 function sendUnavailable(res: Response): void {
   res.status(503).json(unavailable);
+}
+
+// La interfaz muestra "no disponible" ante cualquier error; el motivo real queda en la consola.
+function reject(
+  res: Response,
+  route: string,
+  status: 400 | 404,
+  error: string,
+  detail?: unknown,
+): void {
+  console.warn(`[assistant] ${route} ${status}: ${error}`, detail ?? '');
+  res.status(status).json({ error });
 }
 
 /**
@@ -103,13 +164,13 @@ export function createAssistantRouter(getSelector: () => ProviderSelector): Rout
   router.post('/adapt', async (req, res) => {
     const parsed = adaptRequestSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Pedido de adaptación inválido' });
+      reject(res, '/adapt', 400, 'Pedido de adaptación inválido', parsed.error.issues);
       return;
     }
     const request: AdaptRequest = parsed.data;
     const original = getRecipe(request.recipeId);
     if (!original) {
-      res.status(404).json({ error: 'Receta no encontrada' });
+      reject(res, '/adapt', 404, 'Receta no encontrada', request.recipeId);
       return;
     }
 
@@ -162,16 +223,23 @@ export function createAssistantRouter(getSelector: () => ProviderSelector): Rout
   router.post('/ask', async (req, res) => {
     const parsed = askRequestSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Pedido de pregunta inválido' });
+      reject(res, '/ask', 400, 'Pedido de pregunta inválido', parsed.error.issues);
       return;
     }
     const request: AskRequest = parsed.data;
-    const recipe = getRecipe(request.recipeId);
-    const step = recipe?.steps.find((s) => s.number === request.stepNumber);
-    if (!recipe || !step) {
-      res.status(404).json({ error: 'Receta o paso no encontrado' });
+    const stored = getRecipe(request.recipeId);
+    const storedStep = stored?.steps.find((s) => s.number === request.stepNumber);
+    if (!stored || !storedStep) {
+      reject(
+        res,
+        '/ask',
+        404,
+        'Receta o paso no encontrado',
+        `${request.recipeId} paso ${request.stepNumber}`,
+      );
       return;
     }
+    const { recipe, step } = withStepView(stored, storedStep, request.stepView);
 
     try {
       const prompt = buildAskPrompt(recipe, step, request);
@@ -204,16 +272,23 @@ export function createAssistantRouter(getSelector: () => ProviderSelector): Rout
   router.post('/explain', async (req, res) => {
     const parsed = explainRequestSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Pedido de explicación inválido' });
+      reject(res, '/explain', 400, 'Pedido de explicación inválido', parsed.error.issues);
       return;
     }
     const request: ExplainRequest = parsed.data;
-    const recipe = getRecipe(request.recipeId);
-    const step = recipe?.steps.find((s) => s.number === request.stepNumber);
-    if (!recipe || !step) {
-      res.status(404).json({ error: 'Receta o paso no encontrado' });
+    const stored = getRecipe(request.recipeId);
+    const storedStep = stored?.steps.find((s) => s.number === request.stepNumber);
+    if (!stored || !storedStep) {
+      reject(
+        res,
+        '/explain',
+        404,
+        'Receta o paso no encontrado',
+        `${request.recipeId} paso ${request.stepNumber}`,
+      );
       return;
     }
+    const { recipe, step } = withStepView(stored, storedStep, request.stepView);
 
     if (step.readyCue) {
       // El texto del paso es de la receta, pero también puede nombrar un alérgeno vigilado.
@@ -260,6 +335,43 @@ export function createAssistantRouter(getSelector: () => ProviderSelector): Rout
       if (!(error instanceof AssistantUnavailableError))
         console.error('[assistant] /explain', error);
       sendUnavailable(res);
+    }
+  });
+
+  // Último recurso para una frase que ninguna regla local reconoció: el modelo la traduce a un
+  // comando permitido en la pantalla. Lo que no valida es "none" y la interfaz la trata como
+  // pregunta; si ningún proveedor responde es "unavailable" y todo sigue con las reglas.
+  router.post('/intent', async (req, res) => {
+    const parsed = intentRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      reject(res, '/intent', 400, 'Pedido de intención inválido', parsed.error.issues);
+      return;
+    }
+    const request: IntentRequest = parsed.data;
+    // `confirm` nunca sale de aquí (CA-06.2), así que sin otra opción no vale la pena preguntar.
+    if (request.allowed.every((type) => type === 'confirm')) {
+      const none: IntentResponse = { status: 'none' };
+      res.json(none);
+      return;
+    }
+
+    try {
+      const prompt = buildIntentPrompt(request);
+      // La respuesta cruda sale del selector: un JSON roto es "none", no una falla del proveedor
+      // que haga esperar al alterno otros 3,5 s.
+      const { value } = await getSelector().run(
+        (llm, signal) =>
+          llm.complete(prompt.user, { system: prompt.system, ...INTENT_OPTIONS, signal }),
+        { timeoutMs: INTENT_TIMEOUT_MS },
+      );
+      const command = parseIntent(value, request.allowed);
+      const body: IntentResponse = command ? { status: 'ok', command } : { status: 'none' };
+      res.json(body);
+    } catch (error) {
+      if (!(error instanceof AssistantUnavailableError))
+        console.error('[assistant] /intent', error);
+      const body: IntentResponse = { status: 'unavailable' };
+      res.status(503).json(body);
     }
   });
 

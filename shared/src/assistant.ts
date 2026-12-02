@@ -3,12 +3,13 @@
 
 import type { AllergenCategory, Recipe } from './types/recipe';
 import type { DinerRestriction, SkillLevel } from './types/profile';
-import type { Feeling } from './commands';
+import type { Command, CommandType, Feeling, ScreenId } from './commands';
 
 export const ASSISTANT_ROUTES = {
   adapt: '/api/assistant/adapt',
   ask: '/api/assistant/ask',
   explain: '/api/assistant/explain',
+  intent: '/api/assistant/intent',
 } as const;
 
 /** Nombres de proveedor tal como aparecen en la configuración del servidor. */
@@ -74,6 +75,17 @@ export type AdaptResponse =
   | (AdaptResult & { status: 'blocked'; findings: AllergenFinding[] })
   | AssistantUnavailable;
 
+/**
+ * Paso tal como lo ve el usuario. Una receta adaptada solo existe en su dispositivo, así que el
+ * servidor, que tiene la original, no sabría de las sustituciones sin esto.
+ */
+export interface StepView {
+  servings: number;
+  text: string;
+  warning?: string;
+  readyCue?: string;
+}
+
 export interface AskRequest {
   recipeId: string;
   stepNumber: number;
@@ -83,6 +95,8 @@ export interface AskRequest {
   feeling?: Feeling;
   /** Alergias y restricciones del perfil, para que el asistente no sugiera un alérgeno (RF-07). */
   constraints?: DietaryConstraints;
+  /** Paso adaptado; si falta, se usa el de la receta original. */
+  stepView?: StepView;
 }
 
 export type AskResponse =
@@ -102,8 +116,12 @@ export interface ExplainRequest {
   recipeId: string;
   stepNumber: number;
   skillLevel: SkillLevel;
+  /** Emoción vigente, declarada o inferida, para ajustar el tono de la explicación (RF-42). */
+  feeling?: Feeling;
   /** Alergias y restricciones del perfil, para que el asistente no sugiera un alérgeno (RF-07). */
   constraints?: DietaryConstraints;
+  /** Paso adaptado; si falta, se usa el de la receta original. */
+  stepView?: StepView;
 }
 
 export type ExplainResponse =
@@ -119,3 +137,22 @@ export type ExplainResponse =
       latencyMs: number;
     }
   | AssistantUnavailable;
+
+/**
+ * Frase libre que ninguna regla local reconoció. El servidor la traduce a un comando de la lista
+ * `allowed` de la pantalla actual, nunca a uno que el usuario no pueda dar ahí.
+ */
+export interface IntentRequest {
+  text: string;
+  screen: ScreenId;
+  /** Tipos de comando válidos en la pantalla; el servidor descarta cualquier otro. */
+  allowed: CommandType[];
+  stepNumber?: number;
+  /** Nombres de las sugerencias del Inicio, en orden, para resolver "la de pollo" (HU-01). */
+  suggestions?: string[];
+}
+
+// `none`: la frase no corresponde a ninguna acción permitida y se trata como pregunta libre.
+// `unavailable` no lleva mensaje: la interfaz sigue con las reglas locales sin avisar.
+export type IntentResponse =
+  { status: 'ok'; command: Command } | { status: 'none' } | { status: 'unavailable' };
