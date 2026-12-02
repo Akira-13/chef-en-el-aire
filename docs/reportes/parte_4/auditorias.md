@@ -20,6 +20,16 @@
 
 **Restaurar con atrás/adelante (bfcache).** Lighthouse avisa que la página no se restaura desde la caché de navegación. Es por diseño: mientras la cocina está en uso, el micrófono y la cámara están abiertos (voz y gestos, RF-12), y Chrome no guarda en bfcache una página con un flujo de medios activo. Forzarlo obligaría a cerrar los sensores al salir y a reabrirlos con un nuevo permiso, lo que empeora el uso con las manos ocupadas, así que no se corrige.
 
+**Medición del 30/11/2026 sobre el servidor de desarrollo.** Tres informes de Lighthouse en móvil sobre `http://localhost:5173` (Vite en modo desarrollo: sin minificar y sin service worker, por lo que el rendimiento **no es comparable** con la medición sobre `npm run demo` de arriba y sale peor). Los tres avisan de que IndexedDB puede afectar la carga y de que conviene repetirlos en incógnito. Se conservan como referencia de las categorías que no dependen del empaquetado.
+
+| Página | Rendimiento | Accesibilidad | Mejores prácticas | SEO | Informe |
+|---|---|---|---|---|---|
+| `/` (Inicio) | 48 | 100 | 100 | 91 | [inicio-dev.pdf](lighthouse/inicio-dev.pdf) |
+| `/cocinar/REC-007` (Cocina) | 9 | 100 | 77 | 91 | [cocina-dev.pdf](lighthouse/cocina-dev.pdf) |
+| `/comunidad` (Comunidad) | 25 | 100 | 96 | 91 | [comunidad-dev.pdf](lighthouse/comunidad-dev.pdf) |
+
+La accesibilidad se mantiene en 100 en las tres. El SEO 91 sigue igual porque estas medidas son anteriores a `robots.txt`. La medición final sobre el build, en incógnito, con el teléfono emulado y en las cinco páginas, queda pendiente.
+
 ---
 
 ## 2. WCAG 2.1 AA
