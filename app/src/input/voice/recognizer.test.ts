@@ -302,4 +302,35 @@ describe('errores de red del servicio de voz (RNF-15)', () => {
     expect(errors).toEqual(['not-allowed']);
     expect(rec.starts).toBe(1);
   });
+
+  it('si la sesión se cierra enseguida y sin oír nada, reabre con pausas cada vez mayores', () => {
+    const rec = FakeRecognition.last;
+    const base = rec.starts;
+    // La primera sesión corta se reabre en el acto (cierre normal de Android).
+    rec.onend?.();
+    expect(rec.starts).toBe(base + 1);
+    // Las siguientes esperan 250 ms, 500 ms, 1 s… en vez de formar un ciclo sin pausa.
+    rec.onend?.();
+    expect(rec.starts).toBe(base + 1);
+    vi.advanceTimersByTime(249);
+    expect(rec.starts).toBe(base + 1);
+    vi.advanceTimersByTime(1);
+    expect(rec.starts).toBe(base + 2);
+    rec.onend?.();
+    vi.advanceTimersByTime(499);
+    expect(rec.starts).toBe(base + 2);
+    vi.advanceTimersByTime(1);
+    expect(rec.starts).toBe(base + 3);
+  });
+
+  it('una sesión en la que se oyó algo reinicia la espera', () => {
+    const rec = FakeRecognition.last;
+    rec.onend?.();
+    rec.onend?.();
+    vi.advanceTimersByTime(250);
+    const base = rec.starts;
+    rec.emit(0, 'chef', false);
+    rec.onend?.();
+    expect(rec.starts).toBe(base + 1);
+  });
 });
