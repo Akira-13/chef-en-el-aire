@@ -6,7 +6,11 @@ export type Channel = 'voice' | 'gesture' | 'touch' | 'keyboard';
 
 export type Feeling = 'nervous' | 'tired' | 'confused' | 'happy';
 
-/** Preferencias de accesibilidad que se cambian por voz con `setPreference`. */
+/**
+ * Preferencias de accesibilidad que se cambian por voz con `setPreference`. Valores que emite el
+ * intérprete de voz: `fontSize` 'up' | 'down' (un tamaño más o menos), `contrast` 'high' | 'normal',
+ * `verbosity` 'breve' | 'detallada', `speech` 'on' | 'off' (leer en voz alta) y `volume` 'up' | 'down'.
+ */
 export type PreferenceKey = 'fontSize' | 'contrast' | 'verbosity' | 'speech' | 'volume';
 
 export type Command =
@@ -118,4 +122,6 @@ export interface CommandContext {
   stepHasTimer?: boolean;
   activeTimers: string[];
   alertActive: boolean;
+  /** Nombres de las sugerencias del Inicio, en orden, para que la intención resuelva "la de pollo". */
+  suggestions?: string[];
 }

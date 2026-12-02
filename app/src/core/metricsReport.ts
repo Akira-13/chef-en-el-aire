@@ -27,7 +27,23 @@ export const METRIC_RULES: readonly MetricRule[] = [
     threshold: 1500,
   },
   {
+    // La intención por LLM es el último recurso y el cliente la corta a los 4 s.
+    name: 'voice.intent',
+    rnf: 'RNF-01',
+    statistic: { kind: 'percentile', p: 95 },
+    direction: 'max',
+    threshold: 4000,
+  },
+  {
     name: 'gesture.toAction',
+    rnf: 'RNF-02',
+    statistic: { kind: 'percentile', p: 95 },
+    direction: 'max',
+    threshold: 300,
+  },
+  {
+    // Una muestra cada 5 s con el p95 de la ventana: el informe toma el p95 de esas muestras.
+    name: 'gesture.latency',
     rnf: 'RNF-02',
     statistic: { kind: 'percentile', p: 95 },
     direction: 'max',

@@ -53,10 +53,11 @@ export const SENSITIVITY: Record<
 
 export const ACTIVATION_GESTURE = 'Pointing_Up';
 
-const HOLD_GESTURES = new Set(['Open_Palm', 'Thumb_Up', 'Thumb_Down']);
+// ✌️ sostenido vuelve atrás en cualquier pantalla (`back`); en Cocina la pantalla decide qué hace.
+const HOLD_GESTURES = new Set(['Open_Palm', 'Thumb_Up', 'Thumb_Down', 'Victory']);
 
-// Con el pulgar o el índice levantado, mover la mano es acomodarla, no deslizar.
-const POSE_GESTURES = new Set(['Thumb_Up', 'Thumb_Down', 'Pointing_Up']);
+// Con el pulgar, el índice o la ✌️ levantados, mover la mano es acomodarla, no deslizar.
+const POSE_GESTURES = new Set(['Thumb_Up', 'Thumb_Down', 'Pointing_Up', 'Victory']);
 
 // Un deslizamiento es horizontal: bajar la mano en diagonal no cuenta.
 const MAX_SWIPE_SLOPE = 0.8;
@@ -95,6 +96,8 @@ function holdCommand(category: string, ctx: GestureContext, prefs: GesturePrefs)
       // El pulgar abajo usa el mismo ajuste que el pulgar arriba.
       if (!enabled.includes('pulgar_arriba_confirmar') || ctx.screen !== 'celebration') return null;
       return { type: 'rate', value: 'down' };
+    case 'Victory':
+      return enabled.includes('victoria_volver') ? { type: 'back' } : null;
     default:
       return null;
   }

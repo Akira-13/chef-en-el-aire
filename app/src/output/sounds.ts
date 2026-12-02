@@ -1,6 +1,7 @@
 // Sonidos cortos con Web Audio, sin archivos (RF-39). Su equivalente visual está en OutputLayer.
 
 import type { CueKind } from '../core/contracts';
+import { canPlayAudio } from './activation';
 
 interface Note {
   /** Frecuencia en Hz. */
@@ -53,7 +54,8 @@ const CUES: Record<CueKind, Note[]> = {
 let context: AudioContext | undefined;
 
 function audioContext(): AudioContext | undefined {
-  if (typeof AudioContext === 'undefined') return undefined;
+  // Antes de la primera interacción el contexto nacería suspendido y no sonaría.
+  if (typeof AudioContext === 'undefined' || !canPlayAudio()) return undefined;
   context ??= new AudioContext();
   // El navegador lo crea suspendido hasta que el usuario interactúa.
   if (context.state === 'suspended') void context.resume();

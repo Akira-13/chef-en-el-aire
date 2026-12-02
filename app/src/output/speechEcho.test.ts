@@ -56,4 +56,15 @@ describe('qué sonaba por el altavoz (eco)', () => {
     speak('Hola.', { volume: 1, interrupt: false });
     expect(speechAt(Date.now() + 10_000)).toEqual([]);
   });
+
+  it('antes de la primera interacción no intenta hablar y devuelve false', () => {
+    vi.stubGlobal('navigator', { ...navigator, userActivation: { hasBeenActive: false } });
+    expect(speak('Hola.', { volume: 1, interrupt: false })).toBe(false);
+    expect(current).toBeUndefined();
+    expect(speechAt(Date.now())).toEqual([]);
+
+    vi.stubGlobal('navigator', { ...navigator, userActivation: { hasBeenActive: true } });
+    expect(speak('Hola.', { volume: 1, interrupt: false })).toBe(true);
+    expect(current?.text).toBe('Hola.');
+  });
 });

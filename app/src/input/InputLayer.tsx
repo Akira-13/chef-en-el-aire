@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { COMMAND_LABELS, type Command, type ScreenId } from '@chef/shared';
+import { assistantClient } from '../core/assistantClient';
 import { commandBus, useCommands } from '../core/commandBus';
 import { getCommandContext, useCommandContext } from '../core/commandContext';
 import { metrics } from '../core/metrics';
@@ -12,6 +13,7 @@ import { showGestureNotice, speechAt } from '../output';
 import { setChannels, useChannelStore } from './channelStore';
 import { reportFallback, reportVoiceSupportAtStart } from './fallback';
 import { traceFrame } from './gestures/frameTrace';
+import { whenIdleAfterPaint } from './gestures/whenIdle';
 import {
   createGestureInterpreter,
   createHandWatcher,
@@ -21,6 +23,7 @@ import { GESTURE_SCREENS, VOICE_SCREENS, voiceAllowed as isVoiceAllowed } from '
 import { HelpPanel } from './HelpPanel';
 import { TrialHost } from './trial/TrialHost';
 import { createConfirmation } from './voice/confirmation';
+import { createIntentResolver, INTERPRETING_TEXT } from './voice/intent';
 import { isEcho } from './voice/echo';
 import { resolveMicrophone } from './voice/permission';
 import { DEFAULT_SILENCE_MS, startVoice } from './voice/recognizer';
@@ -53,6 +56,14 @@ export function InputLayer() {
   const cameraUserOff = useChannelStore((s) => s.cameraUserOff);
   const online = useChannelStore((s) => s.online);
   const [confirmation] = useState(createConfirmation);
+  const [intents] = useState(() =>
+    createIntentResolver({
+      intent: assistantClient.intent,
+      online: () => navigator.onLine,
+      interpreting: () => output.announce({ text: INTERPRETING_TEXT, kind: 'info' }),
+      currentScreen: () => getCommandContext().screen,
+    }),
+  );
   const lockTimer = useRef<number | undefined>(undefined);
   const prefs = profile.accessibility;
 
@@ -155,7 +166,19 @@ export function InputLayer() {
         onCommand(command, extra, text) {
           window.clearTimeout(wakeTimer);
           setChannels({ wakeArmed: false });
-          confirmation.command(command, extra, text);
+          // Una orden nueva deja sin efecto la intención que se estaba esperando.
+          intents.cancel();
+          if (command.type !== 'ask') {
+            confirmation.command(command, extra, text);
+            return;
+          }
+          // Ninguna regla la reconoció: último recurso, la intención por LLM.
+          const prefs = profileService.getProfile().accessibility;
+          void intents.resolve(command.question, getCommandContext(), prefs).then((outcome) => {
+            if (outcome.kind === 'command') confirmation.command(outcome.command, extra, text);
+            else if (outcome.kind === 'ask') confirmation.command(command, extra, text);
+            else if (outcome.kind === 'notUnderstood') confirmation.notUnderstood();
+          });
         },
         onPhrase: (transcript) => confirmation.phrase(transcript),
         onWake() {
@@ -184,7 +207,7 @@ export function InputLayer() {
       window.clearTimeout(wakeTimer);
       setChannels({ voice: 'off', wakeArmed: false });
     };
-  }, [voiceRuns, silenceMs, confirmation]);
+  }, [voiceRuns, silenceMs, confirmation, intents]);
 
   // ---------- Gestos (RF-20 a RF-23) ----------
   const sensitivity = SENSITIVITY[prefs.gestureSensitivity] ?? SENSITIVITY.normal;
@@ -202,54 +225,59 @@ export function InputLayer() {
     const handWatcher = createHandWatcher();
     setChannels({ camera: 'starting' });
 
-    // MediaPipe pesa: se carga solo cuando hace falta la cámara.
-    void import('./gestures/recognizer').then(({ startGestures }) => {
-      if (cancelled) return;
-      stop = startGestures({
-        onFrame(frame, t) {
-          const detectedAt = performance.now();
-          traceFrame(frame, t);
-          const channels = useChannelStore.getState();
-          if (channels.camera !== 'on') setChannels({ camera: 'on' });
-          if (Date.now() < channels.gesturesLockedUntil) {
-            interpreter.reset();
-            return;
-          }
-          if (handWatcher.update(frame, t)) {
-            output.announce({ text: 'No veo bien tu mano.', kind: 'info' });
-          }
-          const command = interpreter.update(
-            frame,
-            t,
-            getCommandContext(),
-            profileService.getProfile().accessibility,
-          );
-          if (!command) return;
-          const confirmed = confirmation.gesture(command);
-          if (confirmed) {
-            showGestureNotice(`Gesto: Sí, ${gestureLabel(confirmed).toLowerCase()}`);
-            output.cue('gesture');
-            return;
-          }
-          commandBus.emit(command, 'gesture');
-          metrics.record('gesture.toAction', performance.now() - detectedAt, 'ms', {
-            command: command.type,
+    // MediaPipe pesa: se carga solo cuando hace falta la cámara, después del primer pintado y con
+    // el navegador libre, para no frenar la pantalla que se está abriendo (TBT del Inicio).
+    const cancelLoad = whenIdleAfterPaint(
+      () =>
+        void import('./gestures/recognizer').then(({ startGestures }) => {
+          if (cancelled) return;
+          stop = startGestures({
+            onFrame(frame, t) {
+              const detectedAt = performance.now();
+              traceFrame(frame, t);
+              const channels = useChannelStore.getState();
+              if (channels.camera !== 'on') setChannels({ camera: 'on' });
+              if (Date.now() < channels.gesturesLockedUntil) {
+                interpreter.reset();
+                return;
+              }
+              if (handWatcher.update(frame, t)) {
+                output.announce({ text: 'No veo bien tu mano.', kind: 'info' });
+              }
+              const command = interpreter.update(
+                frame,
+                t,
+                getCommandContext(),
+                profileService.getProfile().accessibility,
+              );
+              if (!command) return;
+              const confirmed = confirmation.gesture(command);
+              if (confirmed) {
+                showGestureNotice(`Gesto: Sí, ${gestureLabel(confirmed).toLowerCase()}`);
+                output.cue('gesture');
+                return;
+              }
+              commandBus.emit(command, 'gesture');
+              metrics.record('gesture.toAction', performance.now() - detectedAt, 'ms', {
+                command: command.type,
+              });
+              showGestureNotice(`Gesto: ${gestureLabel(command)}`);
+              output.cue('gesture');
+            },
+            onFps(fps) {
+              metrics.record('gesture.fps', fps, 'fps');
+            },
+            onError(kind) {
+              setChannels({ camera: 'error' });
+              reportFallback(kind);
+            },
           });
-          showGestureNotice(`Gesto: ${gestureLabel(command)}`);
-          output.cue('gesture');
-        },
-        onFps(fps) {
-          metrics.record('gesture.fps', fps, 'fps');
-        },
-        onError(kind) {
-          setChannels({ camera: 'error' });
-          reportFallback(kind);
-        },
-      });
-    });
+        }),
+    );
 
     return () => {
       cancelled = true;
+      cancelLoad();
       stop?.();
       setChannels({ camera: 'off' });
     };

@@ -40,9 +40,11 @@ export default defineConfig({
         importScripts: ['/sw-notifications.js'],
         // Incluye el modelo y el wasm de gestos para que también funcionen sin conexión.
         globPatterns: ['**/*.{js,css,html,woff2,png,svg,wasm,task}'],
-        // Android con Chrome usa la variante SIMD: las otras dos pesan 13 MB y 14 MB más.
+        // El Worker de gestos carga la variante SIMD como módulo ES. Las otras pesan 13 MB y 14 MB
+        // más: la clásica solo la usa el hilo principal cuando el navegador no permite el Worker,
+        // y en ese caso los gestos necesitan conexión.
         // Los mapas de código solo sirven al depurar: no se guardan en el dispositivo.
-        globIgnores: ['wasm/*nosimd*', 'wasm/*module*', '**/*.map'],
+        globIgnores: ['wasm/*nosimd*', 'wasm/vision_wasm_internal.*', '**/*.map'],
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/],
@@ -57,6 +59,10 @@ export default defineConfig({
       },
     }),
   ],
+  // El Worker de gestos es de tipo módulo: MediaPipe carga su wasm con `import()` (gestureWorker.ts).
+  worker: {
+    format: 'es',
+  },
   server: {
     // Accesible desde la red local y desde el túnel HTTPS para probar en el teléfono.
     host: true,
