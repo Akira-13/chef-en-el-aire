@@ -60,6 +60,11 @@ const STEPS: OnboardingStep[] = [
     extra: 'gestures',
   },
   {
+    art: 'arrow-left-right',
+    title: 'Muévete por cualquier pantalla',
+    text: 'Di «siguiente», «anterior» y «confirmo» para recorrer y elegir en cualquier pantalla, o desliza la mano y levanta el pulgar. Para volver, di «volver» o haz el gesto de dos dedos en V.',
+  },
+  {
     art: 'party-popper',
     title: '¡Listo para cocinar!',
     text: 'Si te pierdes, di «chef, ayuda» y te digo qué puedes hacer.',
