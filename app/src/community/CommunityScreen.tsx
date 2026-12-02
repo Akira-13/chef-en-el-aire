@@ -23,7 +23,7 @@ import { setAdaptedRecipe } from '../core/recipes';
 import { output, useProfile } from '../core/services';
 import { useOnlineStatus } from '../core/useOnlineStatus';
 import { Button, Chip, cx, Icon, IconButton, Notice, Screen } from '../ui';
-import { AliasField, saveAlias } from './AliasField';
+import { AliasField, saveAlias, useAliasCommand } from './AliasField';
 import { applauseNotice, markApplauseSeen, newApplause } from './applause';
 import {
   applauseLabel,
@@ -187,6 +187,8 @@ export function CommunityScreen(): ReactElement {
 
   // Publica la pantalla para que la ayuda y los reconocedores ofrezcan sus comandos.
   useEffect(() => enterScreen('community'), []);
+  // «mi alias es…» guarda el alias con el que se comenta (RF-33).
+  useAliasCommand(profile.name, true);
 
   // CA-29.2: al entrar, avisa de los aplausos que llegaron a lo propio desde la última vez. Solo
   // en la primera lista cargada; después, lo que se ve en pantalla ya cuenta como visto.

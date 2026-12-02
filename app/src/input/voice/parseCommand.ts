@@ -246,6 +246,22 @@ const RULES: Rule[] = [
       alias: tail(original, /^mi alias (?:es|ser[aá])\s+/i, m[1]!),
     }),
   ],
+  // Datos del perfil (RNF-11, CA-25.2). Borrar solo abre la pregunta: siempre falta «confirmo».
+  [
+    /^(?:quiero )?(?:borra|borrar|borrame|elimina|eliminar)(?: todos)? (?:mis|los) datos(?: (?:del|de mi) perfil)?$|^(?:borra|elimina) mi perfil$/,
+    () => ({ type: 'profileData', action: 'erase' }),
+  ],
+  [
+    /^(?:quiero )?(?:exporta|exportar|exportame|descarga|descargar|descargame|baja|bajar)(?: todos)? (?:mis|los) datos(?: (?:del|de mi) perfil)?$/,
+    () => ({ type: 'profileData', action: 'export' }),
+  ],
+  [
+    /^(?:olvida|olvidate|no recuerdes)(?: de)?(?: que)? (.+)$/,
+    (m, original) => ({
+      type: 'forget',
+      item: tail(original, /^(?:olv[ií]da(?:te)?|no recuerdes)(?:\s+de)?(?:\s+que)?\s+/i, m[1]!),
+    }),
+  ],
   [
     /^(?:(?:pon|pon la|quiero|quiero la|quiero letra) )?(?:letras?|texto) mas grandes?$|^(?:agranda|aumenta|sube) (?:la )?letra$/,
     () => ({ type: 'setPreference', key: 'fontSize', value: 'up' }),

@@ -1,7 +1,9 @@
 // Campo del alias público (RF-33), con contador y error accesibles. Lo usan el Perfil y la vista
-// previa de lo que se publica. `AliasForm` además lo guarda en el perfil.
+// previa de lo que se publica. `AliasForm` además lo guarda en el perfil, y `useAliasCommand`
+// atiende «mi alias es…» por voz con la misma validación.
 
 import { useId, useState, type FormEvent } from 'react';
+import { useCommands } from '../core/commandBus';
 import { output, profileService } from '../core/services';
 import { Button } from '../ui';
 import { ALIAS_MAX_LENGTH, validateAlias } from './alias';
@@ -55,9 +57,35 @@ export function saveAlias(
   return result;
 }
 
+/**
+ * «mi alias es …» por voz. Solo actúa con `enabled`, para que en cada pantalla lo atienda un
+ * único componente: el que muestra el alias en ese momento.
+ */
+export function useAliasCommand(
+  profileName: string,
+  enabled: boolean,
+  onResult?: (result: ReturnType<typeof saveAlias>, spoken: string) => void,
+): void {
+  useCommands(({ command }) => {
+    if (!enabled || command.type !== 'setAlias') return;
+    const result = saveAlias(command.alias, profileName);
+    output.announce(
+      result.ok
+        ? { text: `Guardé tu alias: ${result.alias}.`, kind: 'success' }
+        : { text: result.error, kind: 'error' },
+    );
+    onResult?.(result, command.alias);
+  });
+}
+
 export function AliasForm({ initial, name }: { initial: string; name: string }) {
   const [alias, setAlias] = useState(initial);
   const [error, setError] = useState<string>();
+
+  useAliasCommand(name, true, (result, spoken) => {
+    setAlias(result.ok ? result.alias : spoken);
+    setError(result.ok ? undefined : result.error);
+  });
 
   function save(event: FormEvent) {
     event.preventDefault();

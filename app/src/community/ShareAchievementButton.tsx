@@ -7,7 +7,7 @@ import { useCommands } from '../core/commandBus';
 import { getCommandContext } from '../core/commandContext';
 import { output, useProfile } from '../core/services';
 import { Button, cx, Icon, Notice } from '../ui';
-import { AliasField, saveAlias } from './AliasField';
+import { AliasField, saveAlias, useAliasCommand } from './AliasField';
 import { suggestAlias } from './format';
 import { publishPost, type ActionResult } from './outbox';
 import styles from './community.module.css';
@@ -30,6 +30,12 @@ export function ShareAchievementButton({
   const [aliasError, setAliasError] = useState<string>();
   // Dos "comparte" o dos toques seguidos llegan antes de volver a pintar: evita compartir dos veces.
   const inFlight = useRef(false);
+
+  // Mientras se elige el alias, «mi alias es…» lo cambia sin tocar la pantalla.
+  useAliasCommand(profile.name, phase === 'alias', (result, spoken) => {
+    setDraftAlias(result.ok ? result.alias : spoken);
+    setAliasError(result.ok ? undefined : result.error);
+  });
 
   async function share(alias: string) {
     if (inFlight.current) return;

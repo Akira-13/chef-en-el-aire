@@ -250,6 +250,13 @@ describe('perfil por voz (RF-28)', () => {
     ['baja el volumen', { type: 'setPreference', key: 'volume', value: 'down' }],
     ['mi alias es cocinera feliz', { type: 'setAlias', alias: 'cocinera feliz' }],
     ['Mi alias es Chef Ñoño!', { type: 'setAlias', alias: 'Chef Ñoño' }],
+    ['borra mis datos', { type: 'profileData', action: 'erase' }],
+    ['Borra todos mis datos.', { type: 'profileData', action: 'erase' }],
+    ['quiero eliminar los datos de mi perfil', { type: 'profileData', action: 'erase' }],
+    ['exporta mis datos', { type: 'profileData', action: 'export' }],
+    ['descarga mis datos', { type: 'profileData', action: 'export' }],
+    ['olvida que me gusta el picante', { type: 'forget', item: 'me gusta el picante' }],
+    ['olvídate de que me costó el paso 4', { type: 'forget', item: 'me costó el paso 4' }],
   ] satisfies [string, Command][])('"%s"', (text, expected) => {
     expect(parseCommand(text)).toEqual(expected);
   });
@@ -259,6 +266,10 @@ describe('perfil por voz (RF-28)', () => {
       type: 'addPantry',
       items: ['arroz', 'huevos'],
     });
+  });
+
+  it('"borra" con temporizador sigue siendo el temporizador', () => {
+    expect(parseCommand('borra el temporizador')).toMatchObject({ type: 'stopTimer' });
   });
 
   it('una pregunta sigue siendo pregunta', () => {

@@ -197,4 +197,38 @@ describe('PublishRecipeButton', () => {
     await settle();
     expect(published()).toHaveLength(1);
   });
+
+  it('se publica solo con voz: «mi alias es…» y dos «publica» (RF-34)', async () => {
+    await render();
+    await share();
+    await act(async () => {
+      commandBus.emit({ type: 'setAlias', alias: 'Cocinera feliz' }, 'voice');
+    });
+    expect(profileService.getProfile().community?.alias).toBe('Cocinera feliz');
+    await share();
+    const [body] = published();
+    expect(body).toMatchObject({ alias: 'Cocinera feliz' });
+    expect(body!.changes?.[0]?.reason).toBeUndefined();
+  });
+
+  it('un alias con el nombre real o datos de salud se rechaza también por voz (RF-33)', async () => {
+    await render();
+    await share();
+    await act(async () => {
+      commandBus.emit({ type: 'setAlias', alias: 'Alérgico al maní' }, 'voice');
+    });
+    expect(profileService.getProfile().community).toBeUndefined();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('salud');
+  });
+
+  it('«confirmo» y «publica» nunca marcan solos «Mostrar motivos» (CA-27.2)', async () => {
+    await render();
+    await share();
+    await act(async () => {
+      commandBus.emit({ type: 'confirm' }, 'voice');
+      commandBus.emit({ type: 'confirm' }, 'gesture');
+    });
+    const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(checkbox.checked).toBe(false);
+  });
 });

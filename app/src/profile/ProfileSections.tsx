@@ -2,18 +2,19 @@
 // lo que aprendí de ti (RF-30), mis platos (RF-31), alias de la Comunidad (RF-33) y control de
 // los datos (RNF-11).
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { SkillLevel } from '@chef/shared';
 import { AliasForm } from '../community/AliasField';
 import { removeOwnPosts } from '../community/outbox';
 import { clearCommunityData } from '../community/storage';
+import { useCommands } from '../core/commandBus';
 import { metrics } from '../core/metrics';
 import { useRecipes } from '../core/recipes';
 import { output, profileService, useProfile } from '../core/services';
 import { addToPantry } from '../personalization';
 import { Button, Icon, SectionCard } from '../ui';
 import { Choice, type SectionState } from './AccessibilitySettings';
-import { describeLearned, forgetLearned } from './learned';
+import { describeLearned, findLearnedItem, forgetLearned } from './learned';
 import styles from './profile.module.css';
 import {
   DATA_SUMMARY,
@@ -174,6 +175,25 @@ export function LearnedSection({ open, onToggle }: SectionState) {
     output.announce({ text: `Listo, olvidé: ${label}.`, kind: 'info' });
   }
 
+  // «olvida que me gusta el picante» (CA-25.2): borra el dato que nombra la frase. Si no queda
+  // claro cuál es, no borra nada y abre la lista para elegir.
+  useCommands(({ command }) => {
+    if (command.type !== 'forget') return;
+    const match = findLearnedItem(items, command.item);
+    if (match.kind === 'found') {
+      forget(match.item.key, match.item.label);
+      return;
+    }
+    if (!open) onToggle();
+    output.announce({
+      text:
+        match.kind === 'none'
+          ? `No encontré «${command.item}» en lo que aprendí de ti. Te abro la lista.`
+          : `Hay ${match.items.length} datos parecidos: ${match.items.map((i) => i.label).join('; ')}. Dime cuál con más detalle.`,
+      kind: 'info',
+    });
+  });
+
   return (
     <SectionCard
       id="aprendido"
@@ -292,10 +312,42 @@ function download(fileName: string, json: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-// RNF-11, CA-25.3: exportar o borrar en 2 pasos como máximo.
+const ERASE_QUESTION =
+  '¿Borrar tus preferencias, despensa, historial, alias, lo que aprendí y tus publicaciones en la Comunidad? No se puede deshacer.';
+
+// RNF-11, CA-25.3: exportar o borrar en 2 pasos como máximo. El segundo paso se confirma tocando
+// o diciendo «confirmo»: el pulgar arriba y la navegación por foco nunca borran, igual que con
+// el alérgeno (CA-06.2), porque un gesto se dispara sin querer más fácil que una frase.
 export function DataControls({ open, onToggle }: SectionState) {
   const profile = useProfile();
   const [confirming, setConfirming] = useState(false);
+  // Dos «confirmo» seguidos llegan antes de volver a pintar: evita borrar dos veces.
+  const erasing = useRef(false);
+
+  function askToErase() {
+    setConfirming(true);
+    output.announce({
+      text: `${ERASE_QUESTION} Para borrar di «confirmo». Para no borrar di «cancelar».`,
+      short: 'Di «confirmo» para borrar o «cancelar».',
+      kind: 'info',
+    });
+  }
+
+  useCommands(({ command, channel }) => {
+    // «exporta mis datos» descarga en 1 paso; «borra mis datos» solo abre la pregunta.
+    if (command.type === 'profileData') {
+      if (!open) onToggle();
+      if (command.action === 'export') exportProfile();
+      else if (!confirming) askToErase();
+      return;
+    }
+    if (!confirming) return;
+    if (command.type === 'confirm' && channel === 'voice') void erase();
+    else if (command.type === 'cancel') {
+      setConfirming(false);
+      output.announce({ text: 'No borré nada.', kind: 'info' });
+    }
+  });
 
   function exportProfile() {
     download(`perfil-${profile.id}.json`, JSON.stringify(profileService.exportRaw(), null, 2));
@@ -303,20 +355,26 @@ export function DataControls({ open, onToggle }: SectionState) {
   }
 
   async function erase() {
-    // CA-25.3: primero se intenta borrar en el servidor lo publicado desde este teléfono; después
-    // se borra lo de la Comunidad guardado aquí (clave, propias y cola). El alias se va con el
-    // perfil. Sin la clave ya no se podría borrar lo que quedó publicado.
-    const { failed } = await removeOwnPosts();
-    clearCommunityData();
-    await profileService.reset();
-    setConfirming(false);
-    output.announce({
-      text:
-        failed > 0
-          ? `Borré tus datos. No pude conectarme para borrar ${failed === 1 ? 'una publicación' : `${failed} publicaciones`} de la Comunidad: quedarán publicadas.`
-          : 'Borré tus datos. Volviste al perfil inicial.',
-      kind: failed > 0 ? 'info' : 'success',
-    });
+    if (erasing.current) return;
+    erasing.current = true;
+    try {
+      // CA-25.3: primero se intenta borrar en el servidor lo publicado desde este teléfono;
+      // después se borra lo de la Comunidad guardado aquí (clave, propias y cola). El alias se va
+      // con el perfil. Sin la clave ya no se podría borrar lo que quedó publicado.
+      const { failed } = await removeOwnPosts();
+      clearCommunityData();
+      await profileService.reset();
+      setConfirming(false);
+      output.announce({
+        text:
+          failed > 0
+            ? `Borré tus datos. No pude conectarme para borrar ${failed === 1 ? 'una publicación' : `${failed} publicaciones`} de la Comunidad: quedarán publicadas.`
+            : 'Borré tus datos. Volviste al perfil inicial.',
+        kind: failed > 0 ? 'info' : 'success',
+      });
+    } finally {
+      erasing.current = false;
+    }
   }
 
   return (
@@ -337,21 +395,20 @@ export function DataControls({ open, onToggle }: SectionState) {
         </Button>
         {confirming ? (
           <div className={styles.warning} role="alertdialog" aria-labelledby="borrar-pregunta">
-            <p id="borrar-pregunta">
-              ¿Borrar tus preferencias, despensa, historial, alias, lo que aprendí y tus
-              publicaciones en la Comunidad? No se puede deshacer.
-            </p>
+            <p id="borrar-pregunta">{ERASE_QUESTION}</p>
+            <p className={styles.muted}>Por voz, di «confirmo» para borrar.</p>
             <div className={styles.actions}>
-              <Button block onClick={() => void erase()} autoFocus>
+              <Button block data-nav-confirm="voice-only" onClick={() => void erase()}>
                 Sí, borrar mis datos
               </Button>
-              <Button variant="ghost" block onClick={() => setConfirming(false)}>
+              {/* El foco empieza en Cancelar: así un toque de más nunca borra. */}
+              <Button variant="ghost" block onClick={() => setConfirming(false)} autoFocus>
                 Cancelar
               </Button>
             </div>
           </div>
         ) : (
-          <Button variant="secondary" block icon="trash-2" onClick={() => setConfirming(true)}>
+          <Button variant="secondary" block icon="trash-2" onClick={askToErase}>
             Borrar mis datos
           </Button>
         )}

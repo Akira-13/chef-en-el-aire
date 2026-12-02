@@ -6,7 +6,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import rawRecipes from '../../../datos/recetas.json';
-import { toRecipes, type RawRecipeBook } from '@chef/shared';
+import { toRecipes, type Channel, type Command, type RawRecipeBook } from '@chef/shared';
+import { commandBus } from '../core/commandBus';
 import { output, profileService } from '../core/services';
 import { suggestRecipes } from '../personalization';
 import { SubstitutionHints } from '../personalization/SubstitutionHints';
@@ -33,6 +34,15 @@ const checkbox = (text: string) =>
 async function click(element: Element | undefined) {
   await act(async () => {
     element?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+async function emit(command: Command, channel: Channel = 'voice') {
+  await act(async () => {
+    commandBus.emit(command, channel);
+  });
+  await act(async () => {
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
 
@@ -435,5 +445,115 @@ describe('AccessibilitySetup', () => {
     expect(container.textContent).toContain('Paso 3 de 3');
     await click(button('Listo'));
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('«letra más grande» sube un nivel y en el máximo lo dice (RF-25)', async () => {
+    const announce = vi.spyOn(output, 'announce');
+    await render(<AccessibilitySetup onDone={vi.fn()} />);
+    expect(profileService.getProfile().accessibility.fontSize).toBe('grande');
+    await emit({ type: 'setPreference', key: 'fontSize', value: 'up' });
+    expect(profileService.getProfile().accessibility.fontSize).toBe('extragrande');
+    await emit({ type: 'setPreference', key: 'fontSize', value: 'up' });
+    expect(profileService.getProfile().accessibility.fontSize).toBe('extragrande');
+    expect(announce).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: 'La letra ya está en el tamaño más grande.' }),
+    );
+    await emit({ type: 'setPreference', key: 'contrast', value: 'high' });
+    expect(profileService.getProfile().accessibility.highContrast).toBe(true);
+    announce.mockRestore();
+  });
+});
+
+describe('Perfil por voz y gestos', () => {
+  it('«alto contraste» y «soy alérgico al maní» funcionan en el Perfil (RF-24)', async () => {
+    await render(<ProfileScreen />);
+    await emit({ type: 'setPreference', key: 'contrast', value: 'high' });
+    await emit({ type: 'allergy', action: 'add', allergen: 'maní' });
+    const profile = profileService.getProfile();
+    expect(profile.accessibility.highContrast).toBe(true);
+    expect(profile.explicit.allergies).toContain('mani');
+  });
+
+  it('el gesto de la V para volver se puede activar y desactivar (RF-23)', async () => {
+    await render(<ProfileScreen />, '/perfil#accesibilidad');
+    const toggle = checkbox('Dos dedos en V para volver');
+    const before = profileService.getProfile().accessibility.enabledGestures;
+    expect(toggle.checked).toBe(before.includes('victoria_volver'));
+    await click(toggle);
+    expect(
+      profileService.getProfile().accessibility.enabledGestures.includes('victoria_volver'),
+    ).toBe(!before.includes('victoria_volver'));
+  });
+
+  it('un perfil nuevo trae activa la V para volver', async () => {
+    await profileService.createProfile('Ana');
+    expect(profileService.getProfile().accessibility.enabledGestures).toContain('victoria_volver');
+  });
+
+  it('«me llamo…» cambia el nombre del perfil propio, no el de uno de ejemplo', async () => {
+    await render(<ProfileScreen />);
+    const example = profileService.getProfile().name;
+    await emit({ type: 'setName', name: 'Otra Persona' });
+    expect(profileService.getProfile().name).toBe(example);
+
+    await profileService.createProfile('Ana');
+    await emit({ type: 'setName', name: 'Anita' });
+    expect(profileService.getProfile().name).toBe('Anita');
+  });
+
+  it('borrar todo pide «confirmo» por voz: el pulgar arriba no lo da (RNF-11, CA-25.3)', async () => {
+    await profileService.selectProfile('USR-003');
+    await render(<ProfileScreen />, '/perfil#datos');
+    await click(button('Borrar mis datos'));
+    const erase = button('Sí, borrar mis datos')!;
+    expect(erase.dataset.navConfirm).toBe('voice-only');
+    // El foco empieza en Cancelar, no en el botón que borra.
+    expect(document.activeElement?.textContent).toBe('Cancelar');
+
+    erase.focus();
+    await emit({ type: 'confirm' }, 'gesture');
+    expect(profileService.getProfile().id).toBe('USR-003');
+
+    await emit({ type: 'confirm' }, 'voice');
+    expect(profileService.getProfile().id).toBe('USR-002');
+  });
+
+  it('«cancelar» cierra la pregunta sin borrar', async () => {
+    await profileService.selectProfile('USR-003');
+    await render(<ProfileScreen />, '/perfil#datos');
+    await click(button('Borrar mis datos'));
+    await emit({ type: 'cancel' });
+    expect(button('Sí, borrar mis datos')).toBeUndefined();
+    expect(profileService.getProfile().id).toBe('USR-003');
+  });
+
+  it('«borra mis datos» abre la pregunta y solo «confirmo» borra (RNF-11)', async () => {
+    await profileService.selectProfile('USR-003');
+    await render(<ProfileScreen />);
+    await emit({ type: 'profileData', action: 'erase' });
+    expect(button('Sí, borrar mis datos')).toBeDefined();
+    expect(profileService.getProfile().id).toBe('USR-003');
+    await emit({ type: 'confirm' }, 'voice');
+    expect(profileService.getProfile().id).toBe('USR-002');
+  });
+
+  it('«exporta mis datos» descarga en 1 paso (CA-25.3)', async () => {
+    const createObjectURL = vi.fn(() => 'blob:perfil');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await render(<ProfileScreen />);
+    await emit({ type: 'profileData', action: 'export' });
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    clickSpy.mockRestore();
+  });
+
+  it('«olvida que me gusta…» borra ese dato aprendido (CA-25.2)', async () => {
+    await profileService.update((p) => ({
+      ...p,
+      learned: { ...p.learned, likes: ['picante', 'arroz chaufa'] },
+    }));
+    await render(<ProfileScreen />);
+    await emit({ type: 'forget', item: 'me gusta el picante' });
+    expect(profileService.getProfile().learned.likes).toEqual(['arroz chaufa']);
   });
 });

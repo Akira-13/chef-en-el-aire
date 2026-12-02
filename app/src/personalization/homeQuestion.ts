@@ -17,9 +17,25 @@ const ABOUT_COOKING = /\b(?:cocin\w*|prepar\w*|hago|hacer|comer|comida|recetas?|
 const ASKING = /\b(?:que|cual|cuales|algo|ideas?)\b/;
 // En Inicio, pedir una recomendación ya es pedir una receta: "recomiéndame algo".
 const RECOMMEND = /\b(?:recomiend\w*|sugier\w*|sugiere\w*)\b|\bcon lo que tengo\b/;
+// "algo rápido" y "algo fácil" filtran las sugerencias por tiempo y por dificultad.
+const QUICK = /\b(?:rapid\w*|liger\w*|en poco tiempo)\b/;
+const EASY = /\b(?:facil\w*|sencill\w*|simple)\b/;
+
+/** Una receta es rápida si se hace en media hora o menos. */
+export const QUICK_MINUTES = 30;
+
+const clean = (question: string) => normalizeText(question).replace(/[^\p{L}\p{N} ]/gu, ' ');
+
+/** Filtro que pide la frase: "algo rápido", "algo fácil" o ninguno. */
+export function questionFilter(question: string): 'quick' | 'easy' | undefined {
+  const text = clean(question);
+  if (QUICK.test(text)) return 'quick';
+  if (EASY.test(text)) return 'easy';
+  return undefined;
+}
 
 export function isPantryQuestion(question: string): boolean {
-  const text = normalizeText(question).replace(/[^\p{L}\p{N} ]/gu, ' ');
+  const text = clean(question);
   return RECOMMEND.test(text) || (ABOUT_COOKING.test(text) && ASKING.test(text));
 }
 
@@ -37,6 +53,8 @@ export function answerHomeQuestion(
   suggested: Recipe[],
   profile: Profile,
 ): HomeAnswer {
+  const filter = questionFilter(question);
+  if (filter) return answerFiltered(filter, suggested);
   if (!isPantryQuestion(question)) {
     // Decir qué se escuchó deja ver si falló el reconocimiento o la frase no se entiende aquí.
     return {
@@ -70,5 +88,43 @@ export function answerHomeQuestion(
   return {
     text: `Con lo que tienes puedes cocinar ${listInWords(detail)}.`,
     short: `Puedes cocinar ${listInWords(using.map((recipe) => recipe.name))}.`,
+  };
+}
+
+const minutes = (recipe: Recipe) => `${recipe.name} (${recipe.totalMinutes} min)`;
+
+/**
+ * "algo rápido" o "algo fácil": elige entre las sugerencias, que ya respetan alérgenos, dieta y
+ * nivel. Si ninguna cumple, dice cuál se acerca más en vez de quedarse sin respuesta.
+ */
+function answerFiltered(filter: 'quick' | 'easy', suggested: Recipe[]): HomeAnswer {
+  if (suggested.length === 0) {
+    return { text: 'No encontré recetas seguras para tu perfil.', short: 'No encontré recetas.' };
+  }
+  if (filter === 'quick') {
+    const byTime = [...suggested].sort((a, b) => a.totalMinutes - b.totalMinutes);
+    const quick = byTime.filter((recipe) => recipe.totalMinutes <= QUICK_MINUTES);
+    if (quick.length === 0) {
+      const fastest = byTime[0]!;
+      return {
+        text: `Ninguna sugerencia se hace en ${QUICK_MINUTES} minutos o menos. La más rápida es ${minutes(fastest)}.`,
+        short: `La más rápida: ${minutes(fastest)}.`,
+      };
+    }
+    return {
+      text: `Algo rápido: ${listInWords(quick.map(minutes))}.`,
+      short: `Rápido: ${quick[0]!.name}.`,
+    };
+  }
+  const easy = suggested.filter((recipe) => recipe.difficulty === 'basico');
+  if (easy.length === 0) {
+    return {
+      text: 'Ninguna sugerencia es de nivel básico. Puedes buscar otra receta.',
+      short: 'Ninguna es básica.',
+    };
+  }
+  return {
+    text: `Algo fácil: ${listInWords(easy.map((recipe) => recipe.name))}.`,
+    short: `Fácil: ${easy[0]!.name}.`,
   };
 }
