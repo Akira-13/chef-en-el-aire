@@ -44,7 +44,7 @@ describe('panel de métricas (CA-37.1)', () => {
   it('sin muestras muestra todas las métricas como «Sin datos»', () => {
     render();
     expect(container.textContent).toContain('0 muestras');
-    expect(container.querySelectorAll('tbody tr')).toHaveLength(11);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(12);
     expect(container.textContent).toContain('— Sin datos');
   });
 
@@ -73,7 +73,7 @@ describe('panel de métricas (CA-37.1)', () => {
     const [jsonName, json] = download.mock.calls[0] as [string, string];
     const [mdName, md, type] = download.mock.calls[1] as [string, string, string];
     expect(jsonName).toBe('P06-resumen-metricas.json');
-    expect(JSON.parse(json).metrics).toHaveLength(11);
+    expect(JSON.parse(json).metrics).toHaveLength(12);
     expect(mdName).toBe('P06-resumen-metricas.md');
     expect(md).toContain('| `profile.save` | RNF-17 | 1 | 120 |');
     expect(type).toBe('text/markdown');

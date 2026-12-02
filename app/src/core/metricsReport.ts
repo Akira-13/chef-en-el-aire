@@ -42,6 +42,14 @@ export const METRIC_RULES: readonly MetricRule[] = [
     threshold: 300,
   },
   {
+    // Una muestra cada 5 s con el p95 de la ventana: el informe toma el p95 de esas muestras.
+    name: 'gesture.latency',
+    rnf: 'RNF-02',
+    statistic: { kind: 'percentile', p: 95 },
+    direction: 'max',
+    threshold: 300,
+  },
+  {
     name: 'gesture.fps',
     rnf: 'RNF-02',
     statistic: { kind: 'percentile', p: 5 },

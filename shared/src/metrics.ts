@@ -6,6 +6,7 @@ export const METRIC_NAMES = [
   'voice.intent', // RNF-01: frase sin regla → respuesta de la intención por LLM
   'gesture.toAction', // RNF-02: gesto reconocido → acción
   'gesture.fps', // RNF-02: cuadros por segundo del reconocedor
+  'gesture.latency', // RNF-02: cuadro capturado → gesto reconocido (p95 de cada ventana de 5 s)
   'llm.thinking', // RNF-03: petición → indicador "pensando…"
   'llm.response', // RNF-03: petición → respuesta completa
   'timer.drift', // RNF-18: desfase del temporizador al vencer
