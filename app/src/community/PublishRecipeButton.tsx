@@ -2,7 +2,8 @@
 // previa con exactamente lo que se publicará. Los motivos de los cambios suelen nombrar la
 // alergia o la condición, así que solo viajan si la persona marca "Mostrar motivos" (CA-27.2).
 // También responde a "publica mi receta" en la pantalla Receta: la primera vez abre la vista
-// previa y la segunda publica.
+// previa y la segunda publica. En la vista previa, «mi alias es…» cambia el alias, y la casilla de
+// los motivos solo se marca a propósito: tocándola o llevando el foco a ella y confirmando.
 
 import { useRef, useState, type ReactElement } from 'react';
 import type { Recipe, RecipeChange } from '@chef/shared';
@@ -10,7 +11,7 @@ import { useCommands } from '../core/commandBus';
 import { getCommandContext } from '../core/commandContext';
 import { output, useProfile } from '../core/services';
 import { Button, cx, Icon, Notice } from '../ui';
-import { AliasField, saveAlias } from './AliasField';
+import { AliasField, saveAlias, useAliasCommand } from './AliasField';
 import { toCommunityChanges } from './changes';
 import { suggestAlias } from './format';
 import { publishPost, type ActionResult } from './outbox';
@@ -39,11 +40,16 @@ export function PublishRecipeButton({
 
   const published = toCommunityChanges(changes, showReasons);
 
+  useAliasCommand(profile.name, phase === 'preview', (result, spoken) => {
+    setDraftAlias(result.ok ? result.alias : spoken);
+    setAliasError(result.ok ? undefined : result.error);
+  });
+
   function openPreview() {
     setShowReasons(false);
     setPhase('preview');
     output.announce({
-      text: `Vista previa: publicarás ${recipe.name} como ${savedAlias ?? draftAlias}, con ${changes.length} cambios y sin los motivos. Revisa que el texto no mencione tu salud. Di "publica mi receta" otra vez o toca Publicar.`,
+      text: `Vista previa: publicarás ${recipe.name} como ${savedAlias ?? draftAlias}, con ${changes.length} cambios y sin los motivos. Revisa que el texto no mencione tu salud. Puedes cambiar el alias diciendo "mi alias es" y el que quieras. Di "publica mi receta" otra vez o toca Publicar.`,
       short: 'Vista previa lista. Di "publica mi receta" otra vez para publicar.',
       kind: 'info',
     });

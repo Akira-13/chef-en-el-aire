@@ -1,5 +1,5 @@
 // Alias público de la Comunidad (RF-33): lo único que se publica de la persona. No puede ser su
-// nombre real.
+// nombre real ni mencionar su salud.
 
 import { COMMUNITY_LIMITS } from '@chef/shared';
 import { normalizeText } from '../personalization/text';
@@ -14,6 +14,10 @@ const words = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
+// Palabras que revelan salud (RF-34, RNF-09): el alias es público, así que no se aceptan.
+const HEALTH_WORDS =
+  /\b(?:alergi\w*|alergic\w*|intoleran\w*|celiac\w*|diabet\w*|hipertens\w*|enferm\w*|sin gluten|sin lactosa)\b/;
+
 export function validateAlias(alias: string, profileName: string): AliasValidation {
   const trimmed = alias.trim().replace(/\s+/g, ' ');
   if (!trimmed) return { ok: false, error: 'Escribe un alias.' };
@@ -24,6 +28,9 @@ export function validateAlias(alias: string, profileName: string): AliasValidati
   const aliasWords = words(trimmed);
   if (nameWords.length > 0 && nameWords.every((word) => aliasWords.includes(word))) {
     return { ok: false, error: 'Usa un alias, no tu nombre real.' };
+  }
+  if (HEALTH_WORDS.test(normalizeText(trimmed))) {
+    return { ok: false, error: 'No pongas datos de tu salud en el alias.' };
   }
   return { ok: true, alias: trimmed };
 }

@@ -29,6 +29,15 @@ describe('alias de la Comunidad', () => {
     expect(validateAlias('Ramon', 'Ramón').ok).toBe(false);
     expect(validateAlias('Diegol', 'Diego').ok).toBe(true);
   });
+
+  it('no acepta datos de salud en el alias (RF-34)', () => {
+    expect(validateAlias('Alérgico al maní', 'Diego')).toEqual({
+      ok: false,
+      error: 'No pongas datos de tu salud en el alias.',
+    });
+    expect(validateAlias('La celíaca feliz', 'Rosa').ok).toBe(false);
+    expect(validateAlias('Rey del pan', 'Rosa').ok).toBe(true);
+  });
 });
 
 describe('datos de la Comunidad en el dispositivo', () => {
