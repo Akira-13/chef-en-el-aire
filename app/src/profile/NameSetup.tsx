@@ -153,6 +153,7 @@ export function NameSetup({ onDone }: NameSetupProps) {
         <span>Tu nombre</span>
         <input
           ref={input}
+          name="nombre"
           className={styles.nameInput}
           value={name}
           maxLength={PROFILE_NAME_MAX_LENGTH}
