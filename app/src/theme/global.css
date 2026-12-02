@@ -41,6 +41,13 @@ a {
   outline-offset: 2px;
 }
 
+/* Control al que la navegación por foco movió el foco con un gesto o la voz: anillo más grueso
+   que el normal, también en alto contraste porque --color-focus ya cambia con el tema. */
+[data-nav-focused] {
+  outline: 5px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
