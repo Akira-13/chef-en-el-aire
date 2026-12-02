@@ -69,4 +69,12 @@ describe('CelebrationScreen (RF-40, RF-31)', () => {
     await act(async () => commandBus.emit({ type: 'skip' }, 'voice'));
     expect(container.textContent).toBe('inicio');
   });
+
+  it.each(['goHome', 'back'] as const)(
+    'el comando %s sale igual que skip, por voz o gesto (RF-14)',
+    async (type) => {
+      await act(async () => commandBus.emit({ type }, 'gesture'));
+      expect(container.textContent).toBe('inicio');
+    },
+  );
 });
