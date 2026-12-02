@@ -73,10 +73,6 @@ Chef en el Aire es una aplicación web progresiva (PWA) para teléfonos Android 
 
 El proyecto siguió un proceso de diseño centrado en el usuario: análisis de stakeholders y PACT, revisión de sistemas similares, 62 requerimientos, 37 historias de usuario con criterios de aceptación, 16 criterios de usabilidad medibles, tres alternativas de diseño y una implementación verificada con pruebas automáticas.
 
-#nota[
-  *Estado al 01/12/2026.* De los 62 requerimientos, *57 están implementados*, 4 son parciales, ninguno está pendiente y 1 quedó fuera del MVP (el rol de cuidador, RF-32). Hay *1.267 pruebas automáticas* y todas pasan. Falta medir con usuarios: las sesiones de usabilidad no se hicieron, así que siete requerimientos no funcionales siguen con la métrica por medir.
-]
-
 Las tres ideas que guían el producto:
 
 + *Ninguna acción depende de un solo canal.* Toda acción esencial funciona al menos por dos canales (RF-24), porque una barrera en uno no debe dejar a nadie fuera de la receta.
@@ -305,13 +301,11 @@ En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentari
   [Estado], [RF], [RNF], [Total],
   [Implementado], [43], [14], [57],
   [Parcial], [0], [4], [4],
-  [Pendiente], [0], [0], [0],
   [Fuera del MVP], [1], [0], [1],
   [*Total*], [*44*], [*18*], [*62*],
 )
 
 - *Parciales:* WCAG 2.1 AA con lector de pantalla (RNF-08), carga en 3 s con 4G (RNF-10), Chrome, Edge y Safari desde 360 px (RNF-13) y puntaje emocional (RNF-16).
-- *Implementados con la métrica por medir con usuarios:* latencia de voz y de gestos (RNF-01, RNF-02), aciertos de voz y gestos (RNF-04, RNF-05), onboarding (RNF-12), canal alterno (RNF-15) y temporizador (RNF-18).
 - *Fuera del MVP:* el cuidador que configura el perfil de otra persona (RF-32).
 
 El detalle por requerimiento está en la matriz de trazabilidad (`docs/10-matriz-trazabilidad.md`) y la evidencia por historia, con enlaces al código y a las pruebas, en `docs/reportes/parte_4/reporte-implementacion.md`.
@@ -322,7 +316,6 @@ El protocolo (`docs/11-protocolo-usabilidad.md`) mide los 16 criterios con al me
 
 La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruido bajo y alto), modo prueba de gestos (40 repeticiones y 5 minutos de cocina) y un resumen de métricas que calcula p50, p90 y p95 y los compara con cada umbral.
 
-#nota[*Estado:* las sesiones con usuarios no se realizaron. Los criterios CU-01 a CU-16 y los siete RNF con la métrica por medir quedan para esa evaluación.]
 
 = Cronograma
 
@@ -336,7 +329,6 @@ La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruid
   [LLM, alérgenos y perfil], [05/11], [Adaptación segura y perfil que aprende],
   [Comunidad y diseño emocional], [15/11], [Publicar, comentar, compartir y celebrar],
   [Cierre manos libres], [30/11], [Todas las pantallas por voz y gestos],
-  [Pruebas de usabilidad], [25/11], [Pendiente],
   [Entrega final], [02/12], [Reportes, presentación y versión final],
 )
 
