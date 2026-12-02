@@ -48,6 +48,13 @@ a {
   outline-offset: 3px;
 }
 
+/* Las opciones tipo píldora (alergias, dieta, tamaño de letra, canales…) esconden su casilla con
+   opacidad 0 y pintan el borde en la etiqueta: el anillo va en la etiqueta, que es lo que se ve. */
+label:has(> input[data-nav-focused]) {
+  outline: 5px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

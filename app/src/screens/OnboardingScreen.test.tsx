@@ -257,6 +257,18 @@ describe('OnboardingScreen: configuración de accesibilidad (CA-22.2)', () => {
     container.remove();
   });
 
+  it('«continuar» por voz avanza la configuración como los botones', async () => {
+    await submitName('Lucía');
+    await submitDietary();
+    expect(container.textContent).toContain('Paso 1 de 3');
+    await act(async () => void commandBus.emit({ type: 'resume' }, 'voice'));
+    expect(container.textContent).toContain('Paso 2 de 3');
+    await act(async () => void commandBus.emit({ type: 'resume' }, 'voice'));
+    expect(container.textContent).toContain('Paso 3 de 3');
+    await act(async () => void commandBus.emit({ type: 'resume' }, 'voice'));
+    expect(heading()).toBe('¡Hola, Chef!');
+  });
+
   it('empieza con la configuración en 3 pantallas y luego sigue el recorrido', async () => {
     await submitName('Lucía');
     await submitDietary();

@@ -14,6 +14,11 @@ export interface Announcement {
   /** Texto breve (verbosidad "breve", CA-13.3); si falta, se usa `text`. */
   short?: string;
   kind?: AnnouncementKind;
+  /**
+   * Corta lo que se esté leyendo y deja solo este aviso. Para la navegación (mover el foco, pasar
+   * de publicación): si cada paso se encolara, se leerían todos en fila, ya vencidos.
+   */
+  interrupt?: boolean;
 }
 
 export type CueKind =

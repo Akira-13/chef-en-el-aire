@@ -125,6 +125,7 @@ export function useFocusNavigation(ignore?: (command: Command, channel: string) 
     output.announce({
       text: voiceOnly ? `${name}. ${VOICE_ONLY_HINT}` : name,
       kind: 'info',
+      interrupt: true,
     });
   }
 
@@ -152,7 +153,9 @@ export function useFocusNavigation(ignore?: (command: Command, channel: string) 
     // CA-06.2: el control de seguridad alimentaria solo se activa diciendo «confirmo»; el
     // gesto, el toque de foco y el teclado nunca lo activan.
     if (active.matches(VOICE_ONLY)) {
-      if (channel !== 'voice') output.announce({ text: VOICE_ONLY_HINT, kind: 'info' });
+      if (channel !== 'voice') {
+        output.announce({ text: VOICE_ONLY_HINT, kind: 'info', interrupt: true });
+      }
       return;
     }
     // Si hay un control de seguridad pendiente, la pantalla atiende el «confirmo» hablado
@@ -172,6 +175,7 @@ export function useFocusNavigation(ignore?: (command: Command, channel: string) 
       output.announce({
         text: `${accessibleName(active)}: ${isOn ? 'activado' : 'desactivado'}`,
         kind: 'info',
+        interrupt: true,
       });
     }
   }

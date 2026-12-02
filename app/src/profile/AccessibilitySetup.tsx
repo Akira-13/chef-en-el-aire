@@ -4,6 +4,7 @@
 // «letra más grande» o «alto contraste»; con gestos se recorren las opciones (RF-24).
 
 import { useEffect, useState } from 'react';
+import { useCommands } from '../core/commandBus';
 import { output, useProfile } from '../core/services';
 import { Button } from '../ui';
 import { useFocusNavigation } from '../ui/useFocusNavigation';
@@ -61,6 +62,13 @@ export function AccessibilitySetup({ onDone }: AccessibilitySetupProps) {
   }, []);
 
   const last = step === STEPS.length - 1;
+
+  // «Continuar» o «sigue» hacen lo mismo que el botón: pasan a la pantalla siguiente o terminan.
+  useCommands(({ command }) => {
+    if (command.type !== 'resume') return;
+    if (last) onDone();
+    else setStep(step + 1);
+  });
 
   return (
     <section className={styles.section} aria-labelledby="configuracion-titulo">
