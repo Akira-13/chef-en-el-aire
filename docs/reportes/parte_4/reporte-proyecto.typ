@@ -51,15 +51,12 @@
     #text(size: 11pt, fill: suave)[CC451 Interacción Humano-Computador · 01/12/2026]
   ]
   #v(2.5cm)
-  #align(center, block(width: 75%, table(
-    columns: (1fr, 1.6fr),
-    align: left,
-    [Integrante], [Parte del proyecto],
-    [Amir Canto], [Interfaz, porciones, rutas, PWA y auditorías],
-    [Jarem Villalobos], [Voz, gestos, salida, modo prueba y protocolo de usabilidad],
-    [Diego García], [Servidor de la Comunidad, asistente con LLM y arquitectura],
-    [Aarón Alberca], [Perfil, personalización, cliente de la Comunidad y reportes],
-  )))
+  #align(center, text(size: 12pt)[
+    Amir Canto \
+    Jarem Villalobos \
+    Diego García \
+    Aarón Alberca
+  ])
   #v(1fr)
   #align(center, text(size: 9pt, fill: suave)[Repositorio: #link("https://github.com/Akira-13/chef-en-el-aire")[github.com/Akira-13/chef-en-el-aire]])
 ]
