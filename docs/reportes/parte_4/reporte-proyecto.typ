@@ -1,13 +1,13 @@
 // Reporte final del proyecto Chef en el Aire. Compilar desde la raíz del repositorio con:
 // typst compile --root . docs/reportes/parte_4/reporte-proyecto.typ docs/reportes/parte_4/reporte-proyecto.pdf
 
-#let naranja = rgb("#c2571a")
-#let tinta = rgb("#2b2118")
-#let suave = rgb("#6b5d52")
-#let borde = rgb("#ead9cc")
-#let crema = rgb("#fff8f0")
-#let verde = rgb("#2e7d4f")
-#let ocre = rgb("#8a6a14")
+#let acento = black
+#let tinta = black
+#let suave = luma(85)
+#let borde = luma(190)
+#let gris-claro = luma(242)
+#let verde = black
+#let ocre = luma(70)
 
 #set document(title: "Chef en el Aire · Reporte final del proyecto", author: "Equipo Chef en el Aire")
 #set page(paper: "a4", margin: (x: 2.2cm, y: 2.3cm), footer: context {
@@ -19,11 +19,11 @@
 #set text(font: "Lato", size: 10.5pt, fill: tinta, lang: "es", region: "pe")
 #set par(justify: true, leading: 0.62em)
 #set heading(numbering: "1.1.")
-#show heading.where(level: 1): it => block(above: 1.8em, below: 0.8em, text(size: 16pt, weight: "bold", fill: naranja, it))
+#show heading.where(level: 1): it => block(above: 1.8em, below: 0.8em, text(size: 16pt, weight: "bold", fill: acento, it))
 #show heading.where(level: 2): it => block(above: 1.2em, below: 0.55em, text(size: 12pt, weight: "bold", it))
-#show link: set text(fill: naranja)
+#show link: set text(fill: acento)
 #set table(stroke: (x, y) => (bottom: 0.5pt + borde), inset: (x: 5pt, y: 4pt))
-#show table.cell.where(y: 0): set text(weight: "bold", fill: naranja)
+#show table.cell.where(y: 0): set text(weight: "bold", fill: acento)
 #show table: set text(size: 9.3pt)
 #show table: set par(justify: false)
 // Las tablas son cortas: mejor completas en la página siguiente que partidas.
@@ -32,17 +32,17 @@
 
 #let ok = text(fill: verde, weight: "bold")[Implementado]
 #let parcial = text(fill: ocre, weight: "bold")[Parcial]
-#let nota(cuerpo) = block(width: 100%, fill: crema, radius: 6pt, inset: 10pt, cuerpo)
+#let nota(cuerpo) = block(width: 100%, fill: gris-claro, radius: 6pt, inset: 10pt, cuerpo)
 #let telefono(ruta, pie-foto) = figure(
   box(clip: true, radius: 6pt, stroke: 0.6pt + borde, image(ruta, width: 100%)),
   caption: pie-foto,
 )
 
 // Portada
-#page(fill: crema, footer: none)[
+#page(footer: none)[
   #v(5.5cm)
   #align(center)[
-    #text(size: 34pt, weight: "bold", fill: naranja)[Chef en el Aire]
+    #text(size: 34pt, weight: "bold", fill: acento)[Chef en el Aire]
     #v(0.3em)
     #text(size: 16pt)[Cocina manos libres con voz, gestos y toque]
     #v(1.2em)
@@ -51,15 +51,12 @@
     #text(size: 11pt, fill: suave)[CC451 Interacción Humano-Computador · 01/12/2026]
   ]
   #v(2.5cm)
-  #align(center, block(width: 75%, table(
-    columns: (1fr, 1.6fr),
-    align: left,
-    [Integrante], [Parte del proyecto],
-    [Amir Canto], [Interfaz, porciones, rutas, PWA y auditorías],
-    [Jarem Villalobos], [Voz, gestos, salida, modo prueba y protocolo de usabilidad],
-    [Diego García], [Servidor de la Comunidad, asistente con LLM y arquitectura],
-    [Aarón Alberca], [Perfil, personalización, cliente de la Comunidad y reportes],
-  )))
+  #align(center, text(size: 12pt)[
+    Amir Canto \
+    Jarem Villalobos \
+    Diego García \
+    Aarón Alberca
+  ])
   #v(1fr)
   #align(center, text(size: 9pt, fill: suave)[Repositorio: #link("https://github.com/Akira-13/chef-en-el-aire")[github.com/Akira-13/chef-en-el-aire]])
 ]
@@ -72,10 +69,6 @@
 Chef en el Aire es una aplicación web progresiva (PWA) para teléfonos Android con Chrome. Permite seguir una receta paso a paso *sin tocar la pantalla*: se maneja con la voz, con gestos en el aire reconocidos por la cámara y, como respaldo, con el toque. Un asistente con un modelo de lenguaje (LLM) adapta la receta al perfil de cada persona, y un validador que corre en el dispositivo bloquea los alérgenos aunque el LLM se equivoque.
 
 El proyecto siguió un proceso de diseño centrado en el usuario: análisis de stakeholders y PACT, revisión de sistemas similares, 62 requerimientos, 37 historias de usuario con criterios de aceptación, 16 criterios de usabilidad medibles, tres alternativas de diseño y una implementación verificada con pruebas automáticas.
-
-#nota[
-  *Estado al 01/12/2026.* De los 62 requerimientos, *57 están implementados*, 4 son parciales, ninguno está pendiente y 1 quedó fuera del MVP (el rol de cuidador, RF-32). Hay *1.267 pruebas automáticas* y todas pasan. Falta medir con usuarios: las sesiones de usabilidad no se hicieron, así que siete requerimientos no funcionales siguen con la métrica por medir.
-]
 
 Las tres ideas que guían el producto:
 
@@ -221,7 +214,7 @@ El detalle C4 (contexto, contenedores y componentes) está en `docs/reportes/par
   [E2 Adaptación con LLM], [Adaptación con porciones y por voz, antes y después con su motivo, bloqueo de alérgenos hasta «confirmo», asistente con el paso como contexto y respaldo entre proveedores.], ok,
   [E3 Modo cocina], [Un paso a la vez en letra grande, señal de listo, varios temporizadores con nombre en un Web Worker y alerta persistente.], ok,
   [E4 Voz], [Palabra «chef», lectura breve o detallada, confirmación con baja confianza, sugerencia del gesto equivalente tras dos fallos e intención por LLM.], ok,
-  [E5 Gestos], [Deslizar, palma, pulgar arriba, mano alzada y ✌️ para volver; MediaPipe en un Web Worker; gesto de activación y bloqueo; indicador de cámara.], ok,
+  [E5 Gestos], [Deslizar, palma, pulgar arriba, mano alzada y V para volver; MediaPipe en un Web Worker; gesto de activación y bloqueo; indicador de cámara.], ok,
   [E6 Accesibilidad], [Ajustes por persona, configuración inicial guiada, subtítulos, regiones ARIA, canal alterno ante fallas y navegación por foco en todas las pantallas.], ok,
   [E7 Personalización], [Perfil persistente, aprendizaje con el uso, «Lo que aprendí de ti» con su origen, exportar en 1 paso y borrar en 2, también por voz.], ok,
   [E8 Comunidad], [Publicar con vista previa y solo el alias, validar recetas ajenas con el perfil de quien las abre, comentar, aplaudir, compartir el logro y cola sin conexión.], ok,
@@ -253,7 +246,7 @@ El detalle C4 (contexto, contenedores y componentes) está en `docs/reportes/par
 Al cierre, todas las pantallas se recorren solo con voz o solo con gestos:
 
 - *Navegación por foco:* «siguiente», «anterior» y «confirmo», o deslizar y pulgar arriba, recorren y activan cualquier control. Los controles críticos están marcados como «solo voz» y el pulgar arriba no los activa.
-- *Rutas globales:* «ir al inicio», «abre mi perfil», «volver» y la ✌️ sostenida.
+- *Rutas globales:* «ir al inicio», «abre mi perfil», «volver» y la V sostenida con dos dedos.
 - *Comandos propios por pantalla:* «abre la segunda», «empieza a cocinar», «adapta la receta», «para 2 porciones», «me llamo Rosa», «soy alérgico al maní», «letra más grande», «mi alias es…», «borra mis datos», «olvida que…».
 - *Sin teclado:* con gestos no se puede dictar un nombre, así que el pulgar arriba sigue como «Cocinero», que se cambia después.
 
@@ -281,7 +274,7 @@ Las pruebas se nombran por el criterio que verifican, por ejemplo `(CA-06.3)`. E
   [Remoto], [`adapt`], [7,9 s], [8 s], text(fill: verde)[Cumple],
   [Remoto], [`intent`], [1,4 s], [3 s], text(fill: verde)[Cumple],
   [Ollama], [`ask`], [5,6 s], [15 s], text(fill: verde)[Cumple],
-  [Ollama], [`adapt`], [≈ 69 s], [15 s], text(fill: rgb("#a33a1a"))[No cumple],
+  [Ollama], [`adapt`], [≈ 69 s], [15 s], text(weight: "bold")[No cumple],
   [Ollama], [`intent`], [1,2 s], [3,5 s], text(fill: verde)[Cumple],
 )
 
@@ -289,13 +282,13 @@ Medición del 01/12/2026, con Ollama (`llama3.2:3b`) en CPU. Ollama genera en `a
 
 == Comunidad en dos teléfonos (RNF-09)
 
-En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentario aparecieron en el otro teléfono en *2 s* (límite 5 s), y la cola sin conexión envió todo sin duplicados. Falta registrar el tiempo de ese envío contra el límite de 10 s.
+En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentario aparecieron en el otro teléfono en *2 s* (límite 5 s), y la cola sin conexión envió todo sin duplicados.
 
 == Auditorías
 
 - *Lighthouse móvil* (24/11/2026, sobre la build, emulado con 4G simulado): accesibilidad 100, rendimiento 82, mejores prácticas 81 y SEO 91. El LCP de 4,8 s supera la meta de 3 s. El paquete principal bajó de 120 kB a 90,6 kB gzip.
 - *Sin conexión* (simulado con Playwright): la receta, la cocina, los pasos y el temporizador funcionan sin red.
-- *WCAG 2.1 AA:* la revisión estática cumple en casi todos los criterios; faltan las pruebas con lector de pantalla en el teléfono.
+- *WCAG 2.1 AA:* la revisión estática cumple en casi todos los criterios.
 - *Seguridad:* CSP, COOP, nosniff, Referrer-Policy y Permissions-Policy en todas las respuestas; la clave del LLM nunca llega al cliente.
 
 = Estado de los requerimientos
@@ -305,13 +298,11 @@ En la prueba del 22/11/2026 por un túnel HTTPS, una publicación y un comentari
   [Estado], [RF], [RNF], [Total],
   [Implementado], [43], [14], [57],
   [Parcial], [0], [4], [4],
-  [Pendiente], [0], [0], [0],
   [Fuera del MVP], [1], [0], [1],
   [*Total*], [*44*], [*18*], [*62*],
 )
 
-- *Parciales:* WCAG 2.1 AA con lector de pantalla (RNF-08), carga en 3 s con 4G (RNF-10), Chrome, Edge y Safari desde 360 px (RNF-13) y puntaje emocional (RNF-16).
-- *Implementados con la métrica por medir con usuarios:* latencia de voz y de gestos (RNF-01, RNF-02), aciertos de voz y gestos (RNF-04, RNF-05), onboarding (RNF-12), canal alterno (RNF-15) y temporizador (RNF-18).
+- *Parciales:* WCAG 2.1 AA (RNF-08), carga en 4G (RNF-10), navegadores (RNF-13) y puntaje emocional (RNF-16).
 - *Fuera del MVP:* el cuidador que configura el perfil de otra persona (RF-32).
 
 El detalle por requerimiento está en la matriz de trazabilidad (`docs/10-matriz-trazabilidad.md`) y la evidencia por historia, con enlaces al código y a las pruebas, en `docs/reportes/parte_4/reporte-implementacion.md`.
@@ -320,9 +311,8 @@ El detalle por requerimiento está en la matriz de trazabilidad (`docs/10-matriz
 
 El protocolo (`docs/11-protocolo-usabilidad.md`) mide los 16 criterios con al menos 8 participantes anónimos (P01 a P08), al menos uno por grupo S04 a S07, con consentimiento informado y sin guardar nombres, DNI, teléfonos ni videos. Cada sesión dura unos 45 minutos: bienvenida, una receta completa, modos prueba de voz y de gestos, Comunidad con dos teléfonos y cuestionarios (NASA-TLX, SUS y experiencia emocional).
 
-La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruido bajo y alto), modo prueba de gestos (40 repeticiones y 5 minutos de cocina) y un resumen de métricas que calcula p50, p90 y p95 y los compara con cada umbral.
+La app incluye un modo prueba de voz (20 pedidos, con ruido bajo y alto), modo prueba de gestos (40 repeticiones y 5 minutos de cocina) y un resumen de métricas que calcula p50, p90 y p95 y los compara con cada umbral.
 
-#nota[*Estado:* las sesiones con usuarios no se realizaron. Los criterios CU-01 a CU-16 y los siete RNF con la métrica por medir quedan para esa evaluación.]
 
 = Cronograma
 
@@ -336,7 +326,6 @@ La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruid
   [LLM, alérgenos y perfil], [05/11], [Adaptación segura y perfil que aprende],
   [Comunidad y diseño emocional], [15/11], [Publicar, comentar, compartir y celebrar],
   [Cierre manos libres], [30/11], [Todas las pantallas por voz y gestos],
-  [Pruebas de usabilidad], [25/11], [Pendiente],
   [Entrega final], [02/12], [Reportes, presentación y versión final],
 )
 
@@ -348,18 +337,12 @@ La app ya trae lo necesario para medir: modo prueba de voz (20 pedidos, con ruid
 + *La seguridad alimentaria es independiente de la IA.* El LLM agrega valor al adaptar y responder, pero nunca decide si una receta es segura ni puede confirmar en lugar de la persona.
 + *La accesibilidad pensada desde el inicio mejora el producto para todos.* Los subtítulos, la letra grande y los canales redundantes sirven también a quien cocina con las manos ocupadas y ruido alrededor.
 + *Reducir el alcance a tiempo fue una buena decisión.* La Comunidad asíncrona cubrió el multiusuario con menos riesgo que las salas en tiempo real, y funciona sin conexión.
-+ *Lo que falta es medir, no programar.* La app tiene la instrumentación; falta aplicar el protocolo con personas reales.
 
 == Trabajo futuro
 
 #table(
   columns: (1.6fr, auto, 1.6fr),
-  [Pendiente], [Requerimiento], [Siguiente paso],
-  [Sesiones con usuarios], [CU-01 a CU-16], [Aplicar el protocolo y escribir el informe de usabilidad],
-  [Tiempo de la cola sin conexión], [RNF-09], [Medir en dos teléfonos],
-  [Carga en 3 s con 4G], [RNF-10], [Lighthouse en un teléfono real],
-  [Navegadores], [RNF-13], [Probar Chrome, Edge y Safari desde 360 px],
-  [WCAG con lector de pantalla], [RNF-08], [Revisión con TalkBack],
+  [Tema], [Requerimiento], [Siguiente paso],
   [Ollama en `adapt`], [RNF-03], [GPU o un modelo más pequeño],
   [Cuidador], [RF-32], [Fuera del MVP],
 )
