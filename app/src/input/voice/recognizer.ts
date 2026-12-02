@@ -98,6 +98,16 @@ export const QUESTION_JOIN_MS = 1500;
 export const NETWORK_FAILURES_BEFORE_NOTICE = 3;
 const NETWORK_RETRY_MS = 1000;
 const NETWORK_RETRY_MAX_MS = 8000;
+/**
+ * Una sesión que se cierra antes de esto sin haber oído nada (micrófono ocupado por otra pestaña o
+ * aplicación, error de captura) no se reabre en el acto: reabrir sin pausa forma un ciclo que
+ * satura el navegador. Las pausas crecen 250 ms, 500 ms, 1 s… hasta 8 s.
+ */
+const HEALTHY_SESSION_MS = 3000;
+const QUICK_RETRY_MS = 250;
+const QUICK_RETRY_MAX_MS = 8000;
+/** Cuántas sesiones cortas seguidas se dejan pasar sin pausa (el cierre normal de Android). */
+const QUICK_ENDS_FREE = 1;
 
 // Rastro en la consola (nivel Verbose de DevTools) de qué se oyó y qué se hizo con cada frase:
 // sin él no hay forma de saber si falló el reconocimiento o la interpretación.
@@ -142,9 +152,14 @@ export function startVoice(
   let networkNoticed = false;
   /** Espera antes de reabrir el micrófono tras un error de red. */
   let restartDelay = 0;
+  // Sesiones que se cerraron enseguida y sin oír nada, una tras otra.
+  let quickEnds = 0;
+  let sessionStart = Date.now();
+  let heardSomething = false;
 
   /** El servicio respondió (hubo resultado o un «no-speech»): se acaba la racha de fallos. */
   function reachable(): void {
+    heardSomething = true;
     networkFailures = 0;
     restartDelay = 0;
     if (!networkNoticed) return;
@@ -305,10 +320,16 @@ export function startVoice(
     }
   };
 
+  function begin(): void {
+    sessionStart = Date.now();
+    heardSomething = false;
+    recognition.start();
+  }
+
   function restart(): void {
     if (stopped) return;
     try {
-      recognition.start();
+      begin();
     } catch {
       // Ya estaba iniciado: no hace falta hacer nada.
     }
@@ -327,16 +348,32 @@ export function startVoice(
       restartTimer = window.setTimeout(restart, delay);
       return;
     }
+    // Una sesión sana (con voz o larga) reinicia la cuenta; una que se cierra al instante sin oír
+    // nada espera cada vez más antes de reabrir.
+    const healthy = heardSomething || Date.now() - sessionStart >= HEALTHY_SESSION_MS;
+    quickEnds = healthy ? 0 : quickEnds + 1;
+    if (quickEnds > QUICK_ENDS_FREE) {
+      const delay = Math.min(
+        QUICK_RETRY_MS * 2 ** (quickEnds - QUICK_ENDS_FREE - 1),
+        QUICK_RETRY_MAX_MS,
+      );
+      // Solo la primera vez y luego cada diez: el rastro no debe llenar la consola.
+      if (quickEnds === QUICK_ENDS_FREE + 1 || quickEnds % 10 === 0) {
+        trace('la sesión se cierra enseguida', quickEnds, 'veces; reintento en', delay, 'ms');
+      }
+      restartTimer = window.setTimeout(restart, delay);
+      return;
+    }
     trace('sesión terminada; se reabre el micrófono');
     try {
-      recognition.start();
+      begin();
     } catch {
       // Algunos navegadores no dejan reabrir dentro del mismo evento: se reintenta enseguida.
       restartTimer = window.setTimeout(restart, RESTART_DELAY_MS);
     }
   };
 
-  recognition.start();
+  begin();
   trace('micrófono abierto', recognition.lang);
 
   return () => {
