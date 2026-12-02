@@ -1,10 +1,10 @@
 // Reporte personal de la parte 4. Compilar desde la raíz del repositorio con:
 // typst compile --root docs/reportes/parte_4 docs/reportes/parte_4/reporte-personal-aaron.typ docs/reportes/parte_4/reporte-personal-aaron.pdf
 
-#let naranja = rgb("#c2571a")
-#let suave = rgb("#6b5d52")
-#let borde = rgb("#ead9cc")
-#let fondo = rgb("#fff8f0")
+#let acento = black
+#let suave = luma(85)
+#let borde = luma(190)
+#let fondo = luma(242)
 
 #set page(paper: "a4", margin: (x: 2.2cm, y: 2.2cm), footer: context [
   #set text(size: 8.5pt, fill: suave)
@@ -12,16 +12,16 @@
 ])
 #set text(font: "Lato", size: 10.5pt, lang: "es")
 #set par(justify: true, leading: 0.62em)
-#show heading.where(level: 1): it => block(above: 1.3em, below: 0.6em, text(size: 14pt, weight: "bold", fill: naranja, it.body))
+#show heading.where(level: 1): it => block(above: 1.3em, below: 0.6em, text(size: 14pt, weight: "bold", fill: acento, it.body))
 #show heading.where(level: 2): it => block(above: 1em, below: 0.5em, text(size: 11.5pt, weight: "bold", it.body))
-#show link: set text(fill: naranja)
+#show link: set text(fill: acento)
 #set table(stroke: (x, y) => (bottom: 0.5pt + borde), inset: (x: 5pt, y: 4pt))
-#show table.cell.where(y: 0): set text(weight: "bold", fill: naranja)
+#show table.cell.where(y: 0): set text(weight: "bold", fill: acento)
 #show table: set text(size: 9.5pt)
 #show table: set par(justify: false)
 
 #block(width: 100%, fill: fondo, radius: 8pt, inset: 14pt)[
-  #text(size: 20pt, weight: "bold", fill: naranja)[Reporte personal · Parte 4]
+  #text(size: 20pt, weight: "bold", fill: acento)[Reporte personal · Parte 4]
   #v(-0.4em)
   #text(size: 12pt)[Chef en el Aire, cocina manos libres · CC451 Interacción Humano-Computador]
   #v(0.2em)
@@ -57,7 +57,7 @@ También propuse el *cambio de alcance del 16/11/2026*: reemplazar las salas en 
   [21/11], [PR \#18], [Cliente de la Comunidad con cola sin conexión, publicar la receta adaptada con vista previa y compartir el logro.],
   [22/11], [PR \#21], [Marca «Recetas seguras para mí», aviso de aplausos nuevos y primera versión del reporte de la parte 4.],
   [26/11], [Commit], [Configuración de despliegue en Vercel con servicios de app y servidor.],
-  [01/12], [Rama `aaron`], [Bienvenida, Perfil y alias por voz y gestos; «borra / exporta mis datos» y «olvida que…»; interruptor por gesto con la ✌️; «algo rápido» y «algo fácil»; matriz y reporte al cierre; presentación final.],
+  [01/12], [Rama `aaron`], [Bienvenida, Perfil y alias por voz y gestos; «borra / exporta mis datos» y «olvida que…»; interruptor por gesto con la V para volver; «algo rápido» y «algo fácil»; matriz y reporte al cierre; presentación final.],
 )
 
 = 3. Requerimientos e historias a mi cargo
@@ -93,7 +93,7 @@ También propuse el *cambio de alcance del 16/11/2026*: reemplazar las salas en 
 
 - *Trabajar contra contratos que aún no existían.* Los tipos de la Comunidad y los comandos llegaban en PR de otras partes. Programé contra el contrato acordado y probé con un servidor falso. Así el cliente estuvo listo antes que la API.
 - *Riesgo de borrar por accidente.* Al revisar el Perfil con la navegación por foco vi que el botón «Sí, borrar mis datos» recibía el foco solo y un pulgar arriba lo activaba. Lo marqué como «solo voz» y agregué una prueba que lo comprueba.
-- *Un gesto que nadie podía activar.* La ✌️ para volver existía, pero ningún perfil la traía y no había interruptor. Agregué un interruptor por gesto y la dejé activa en los perfiles nuevos.
+- *Un gesto que nadie podía activar.* La V para volver existía, pero ningún perfil la traía y no había interruptor. Agregué un interruptor por gesto y la dejé activa en los perfiles nuevos.
 - *Frases que no llegaban al Perfil.* «borra mis datos» terminaba en «No entendí». Hizo falta ampliar el contrato de comandos, el reconocedor de voz y el esquema del servidor, con cambios solo aditivos.
 
 = 7. Pendientes de mi parte

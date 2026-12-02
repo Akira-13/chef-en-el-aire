@@ -1,13 +1,13 @@
 // Reporte final del proyecto Chef en el Aire. Compilar desde la raíz del repositorio con:
 // typst compile --root . docs/reportes/parte_4/reporte-proyecto.typ docs/reportes/parte_4/reporte-proyecto.pdf
 
-#let naranja = rgb("#c2571a")
-#let tinta = rgb("#2b2118")
-#let suave = rgb("#6b5d52")
-#let borde = rgb("#ead9cc")
-#let crema = rgb("#fff8f0")
-#let verde = rgb("#2e7d4f")
-#let ocre = rgb("#8a6a14")
+#let acento = black
+#let tinta = black
+#let suave = luma(85)
+#let borde = luma(190)
+#let gris-claro = luma(242)
+#let verde = black
+#let ocre = luma(70)
 
 #set document(title: "Chef en el Aire · Reporte final del proyecto", author: "Equipo Chef en el Aire")
 #set page(paper: "a4", margin: (x: 2.2cm, y: 2.3cm), footer: context {
@@ -19,11 +19,11 @@
 #set text(font: "Lato", size: 10.5pt, fill: tinta, lang: "es", region: "pe")
 #set par(justify: true, leading: 0.62em)
 #set heading(numbering: "1.1.")
-#show heading.where(level: 1): it => block(above: 1.8em, below: 0.8em, text(size: 16pt, weight: "bold", fill: naranja, it))
+#show heading.where(level: 1): it => block(above: 1.8em, below: 0.8em, text(size: 16pt, weight: "bold", fill: acento, it))
 #show heading.where(level: 2): it => block(above: 1.2em, below: 0.55em, text(size: 12pt, weight: "bold", it))
-#show link: set text(fill: naranja)
+#show link: set text(fill: acento)
 #set table(stroke: (x, y) => (bottom: 0.5pt + borde), inset: (x: 5pt, y: 4pt))
-#show table.cell.where(y: 0): set text(weight: "bold", fill: naranja)
+#show table.cell.where(y: 0): set text(weight: "bold", fill: acento)
 #show table: set text(size: 9.3pt)
 #show table: set par(justify: false)
 // Las tablas son cortas: mejor completas en la página siguiente que partidas.
@@ -32,17 +32,17 @@
 
 #let ok = text(fill: verde, weight: "bold")[Implementado]
 #let parcial = text(fill: ocre, weight: "bold")[Parcial]
-#let nota(cuerpo) = block(width: 100%, fill: crema, radius: 6pt, inset: 10pt, cuerpo)
+#let nota(cuerpo) = block(width: 100%, fill: gris-claro, radius: 6pt, inset: 10pt, cuerpo)
 #let telefono(ruta, pie-foto) = figure(
   box(clip: true, radius: 6pt, stroke: 0.6pt + borde, image(ruta, width: 100%)),
   caption: pie-foto,
 )
 
 // Portada
-#page(fill: crema, footer: none)[
+#page(footer: none)[
   #v(5.5cm)
   #align(center)[
-    #text(size: 34pt, weight: "bold", fill: naranja)[Chef en el Aire]
+    #text(size: 34pt, weight: "bold", fill: acento)[Chef en el Aire]
     #v(0.3em)
     #text(size: 16pt)[Cocina manos libres con voz, gestos y toque]
     #v(1.2em)
@@ -217,7 +217,7 @@ El detalle C4 (contexto, contenedores y componentes) está en `docs/reportes/par
   [E2 Adaptación con LLM], [Adaptación con porciones y por voz, antes y después con su motivo, bloqueo de alérgenos hasta «confirmo», asistente con el paso como contexto y respaldo entre proveedores.], ok,
   [E3 Modo cocina], [Un paso a la vez en letra grande, señal de listo, varios temporizadores con nombre en un Web Worker y alerta persistente.], ok,
   [E4 Voz], [Palabra «chef», lectura breve o detallada, confirmación con baja confianza, sugerencia del gesto equivalente tras dos fallos e intención por LLM.], ok,
-  [E5 Gestos], [Deslizar, palma, pulgar arriba, mano alzada y ✌️ para volver; MediaPipe en un Web Worker; gesto de activación y bloqueo; indicador de cámara.], ok,
+  [E5 Gestos], [Deslizar, palma, pulgar arriba, mano alzada y V para volver; MediaPipe en un Web Worker; gesto de activación y bloqueo; indicador de cámara.], ok,
   [E6 Accesibilidad], [Ajustes por persona, configuración inicial guiada, subtítulos, regiones ARIA, canal alterno ante fallas y navegación por foco en todas las pantallas.], ok,
   [E7 Personalización], [Perfil persistente, aprendizaje con el uso, «Lo que aprendí de ti» con su origen, exportar en 1 paso y borrar en 2, también por voz.], ok,
   [E8 Comunidad], [Publicar con vista previa y solo el alias, validar recetas ajenas con el perfil de quien las abre, comentar, aplaudir, compartir el logro y cola sin conexión.], ok,
@@ -249,7 +249,7 @@ El detalle C4 (contexto, contenedores y componentes) está en `docs/reportes/par
 Al cierre, todas las pantallas se recorren solo con voz o solo con gestos:
 
 - *Navegación por foco:* «siguiente», «anterior» y «confirmo», o deslizar y pulgar arriba, recorren y activan cualquier control. Los controles críticos están marcados como «solo voz» y el pulgar arriba no los activa.
-- *Rutas globales:* «ir al inicio», «abre mi perfil», «volver» y la ✌️ sostenida.
+- *Rutas globales:* «ir al inicio», «abre mi perfil», «volver» y la V sostenida con dos dedos.
 - *Comandos propios por pantalla:* «abre la segunda», «empieza a cocinar», «adapta la receta», «para 2 porciones», «me llamo Rosa», «soy alérgico al maní», «letra más grande», «mi alias es…», «borra mis datos», «olvida que…».
 - *Sin teclado:* con gestos no se puede dictar un nombre, así que el pulgar arriba sigue como «Cocinero», que se cambia después.
 
@@ -277,7 +277,7 @@ Las pruebas se nombran por el criterio que verifican, por ejemplo `(CA-06.3)`. E
   [Remoto], [`adapt`], [7,9 s], [8 s], text(fill: verde)[Cumple],
   [Remoto], [`intent`], [1,4 s], [3 s], text(fill: verde)[Cumple],
   [Ollama], [`ask`], [5,6 s], [15 s], text(fill: verde)[Cumple],
-  [Ollama], [`adapt`], [≈ 69 s], [15 s], text(fill: rgb("#a33a1a"))[No cumple],
+  [Ollama], [`adapt`], [≈ 69 s], [15 s], text(weight: "bold")[No cumple],
   [Ollama], [`intent`], [1,2 s], [3,5 s], text(fill: verde)[Cumple],
 )
 
