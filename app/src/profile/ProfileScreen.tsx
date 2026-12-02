@@ -1,6 +1,7 @@
 // Pantalla de perfil: elegir quién cocina, ajustar la accesibilidad, la despensa, revisar lo
 // aprendido y el historial, elegir nivel, tono y alias, y exportar o borrar los datos (RF-25, RF-28,
-// RF-30, RF-33, RF-41, RNF-11).
+// RF-30, RF-33, RF-41, RNF-11). Se maneja entera por voz o por gestos: los ajustes y las alergias
+// tienen comandos propios y todo lo demás se alcanza con la navegación por foco (RF-24).
 
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -8,6 +9,7 @@ import { ALLERGEN_LABELS } from '@chef/shared';
 import { enterScreen } from '../core/commandContext';
 import { output, profileService, useProfile } from '../core/services';
 import { Icon, IconButton, Screen } from '../ui';
+import { useFocusNavigation } from '../ui/useFocusNavigation';
 import { AccessibilitySettings, INPUT_ICONS, INPUT_LABELS } from './AccessibilitySettings';
 import { DietaryFields } from './DietarySetup';
 import {
@@ -18,6 +20,7 @@ import {
   MyDishes,
   PantryEditor,
 } from './ProfileSections';
+import { useAllergyCommands, usePreferenceCommands, useRenameCommand } from './profileCommands';
 import styles from './profile.module.css';
 
 function PersonaPicker() {
@@ -151,6 +154,10 @@ export function ProfileScreen() {
   });
 
   useEffect(() => enterScreen('profile'), []);
+  useAllergyCommands();
+  usePreferenceCommands();
+  useRenameCommand();
+  useFocusNavigation();
 
   // Los enlaces como /perfil#despensa abren su sección, llevan el foco a su botón y la muestran.
   useEffect(() => {

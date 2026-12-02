@@ -1,10 +1,12 @@
 // Configuración inicial guiada de accesibilidad en 3 pantallas (CA-22.2): cómo ves, cómo te
 // hablo y cómo controlas la app. Parte de valores generosos (letra grande, volumen alto) y
-// cada cambio se guarda al instante, así se puede salir en cualquier momento.
+// cada cambio se guarda al instante, así se puede salir en cualquier momento. Por voz se dice
+// «letra más grande» o «alto contraste»; con gestos se recorren las opciones (RF-24).
 
 import { useEffect, useState } from 'react';
 import { useProfile } from '../core/services';
 import { Button } from '../ui';
+import { useFocusNavigation } from '../ui/useFocusNavigation';
 import {
   Choice,
   FONT_LABELS,
@@ -15,12 +17,20 @@ import {
   VERBOSITY_LABELS,
 } from './AccessibilitySettings';
 import { generousDefaults, INPUT_CHANNELS, toggleInput } from './accessibility';
+import { usePreferenceCommands } from './profileCommands';
 import styles from './profile.module.css';
 
 const STEPS = [
   '¿Cómo ves mejor?',
   '¿Cómo quieres que te hable?',
   '¿Cómo quieres controlar la app?',
+];
+
+// Qué se puede decir en cada pantalla; con gestos, deslizar recorre las opciones.
+const VOICE_HINTS = [
+  'Por voz: «letra más grande», «letra más chica» o «alto contraste».',
+  'Por voz: «más volumen», «lectura breve» o «no me leas».',
+  'Desliza para recorrer las opciones y marca con el pulgar arriba.',
 ];
 
 export interface AccessibilitySetupProps {
@@ -31,6 +41,8 @@ export interface AccessibilitySetupProps {
 export function AccessibilitySetup({ onDone }: AccessibilitySetupProps) {
   const a = useProfile().accessibility;
   const [step, setStep] = useState(0);
+  usePreferenceCommands();
+  useFocusNavigation();
 
   // Solo al empezar: se agranda lo que esté por debajo de los valores generosos.
   useEffect(() => {
@@ -47,6 +59,7 @@ export function AccessibilitySetup({ onDone }: AccessibilitySetupProps) {
       <h2 id="configuracion-titulo" className={styles.sectionTitle}>
         {STEPS[step]}
       </h2>
+      <p className={styles.muted}>{VOICE_HINTS[step]}</p>
 
       {step === 0 && (
         <>

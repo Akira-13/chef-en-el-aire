@@ -1,12 +1,15 @@
 // Alergias y dieta (RF-28, RF-07). `DietaryFields` son los controles: se usan en la bienvenida y
 // en /perfil, y cada cambio se guarda al instante en el perfil activo. `DietarySetup` es el paso
-// de la bienvenida: nunca bloquea, porque quien no tiene alergias continúa sin marcar nada.
+// de la bienvenida: nunca bloquea, porque quien no tiene alergias continúa sin marcar nada. Por voz
+// se dice «soy alérgico a…» y con gestos se recorren las opciones con la navegación por foco.
 
 import { useEffect, useState } from 'react';
 import { ALLERGEN_CATEGORIES, ALLERGEN_LABELS, type AllergenCategory } from '@chef/shared';
 import { output, profileService, useProfile } from '../core/services';
 import { Button } from '../ui';
+import { useFocusNavigation } from '../ui/useFocusNavigation';
 import { DIET_LABELS, withAllergy } from './dietary';
+import { useAllergyCommands } from './profileCommands';
 import styles from './profile.module.css';
 
 const NONE_LABEL = 'No tengo alergias';
@@ -105,9 +108,13 @@ export interface DietarySetupProps {
 }
 
 export function DietarySetup({ onDone }: DietarySetupProps) {
+  useAllergyCommands();
+  useFocusNavigation();
+
   useEffect(() => {
     output.announce({
-      text: 'Tu alimentación. Marca tus alergias y elige tu dieta. Si no tienes alergias, sigue con Continuar.',
+      text: 'Tu alimentación. Marca tus alergias y elige tu dieta, o di por ejemplo «soy alérgico al maní». Si no tienes alergias, sigue con Continuar.',
+      short: 'Marca tus alergias o dilas por voz.',
       kind: 'info',
     });
   }, []);
@@ -120,6 +127,10 @@ export function DietarySetup({ onDone }: DietarySetupProps) {
       <p className={styles.muted}>
         Con esto cuido que las recetas y sus cambios no lleven lo que no puedes comer. Si no marcas
         nada, entiendo que no tienes alergias. Puedes cambiarlo después en tu perfil.
+      </p>
+      <p className={styles.muted}>
+        Por voz: «soy alérgico al maní», «ya puedo comer gluten». Con gestos: desliza para recorrer
+        las opciones y marca con el pulgar arriba.
       </p>
       <DietaryFields />
       <div className={styles.actions}>

@@ -12,11 +12,18 @@ import type {
 } from '@chef/shared';
 import { profileService, useProfile } from '../core/services';
 import { Icon, SectionCard, type IconName } from '../ui';
-import { INPUT_CHANNELS, toggleInput } from './accessibility';
+import {
+  DEFAULT_VOLUME,
+  GESTURE_IDS,
+  GESTURE_LABELS,
+  INPUT_CHANNELS,
+  toggleGesture,
+  toggleInput,
+} from './accessibility';
 import styles from './profile.module.css';
 import { INPUT_LABELS, accessibilitySummary } from './summaries';
 
-export { INPUT_LABELS };
+export { DEFAULT_VOLUME, INPUT_LABELS };
 
 /** Ícono de cada canal de entrada (decorativo: el texto da el nombre). */
 /** Estado de una sección plegable, que lleva la pantalla (ancla de la URL). */
@@ -47,8 +54,7 @@ const SENSITIVITY_LABELS: Record<GestureSensitivity, string> = {
   alta_tolerancia: 'Más tolerante',
 };
 
-// Valores por defecto cuando el perfil de prueba no los trae.
-export const DEFAULT_VOLUME = 0.8;
+// Valor por defecto cuando el perfil de prueba no lo trae.
 export const DEFAULT_VOICE_TIMEOUT_MS = 2000;
 
 export function updateAccessibility(patch: Partial<AccessibilityPrefs>): Promise<void> {
@@ -266,6 +272,22 @@ export function AccessibilitySettings({ open, onToggle }: SectionState) {
           Alto contraste
         </Toggle>
       </div>
+
+      {/* RF-23: cada gesto se puede apagar, por ejemplo si se dispara sin querer. */}
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.legend}>Gestos que reconozco</legend>
+        <div className={styles.options}>
+          {GESTURE_IDS.map((id) => (
+            <Toggle
+              key={id}
+              checked={a.enabledGestures.includes(id)}
+              onChange={(on) => set({ enabledGestures: toggleGesture(a.enabledGestures, id, on) })}
+            >
+              {GESTURE_LABELS[id]}
+            </Toggle>
+          ))}
+        </div>
+      </fieldset>
 
       <Choice
         legend="Sensibilidad de los gestos"

@@ -21,3 +21,18 @@ export function validateProfileName(name: string): ProfileNameValidation {
 export function sameProfileName(a: string, b: string): boolean {
   return a.trim().toLocaleLowerCase('es') === b.trim().toLocaleLowerCase('es');
 }
+
+/** Nombre que se usa cuando la bienvenida se maneja con gestos y no se puede dictar. */
+export const DEFAULT_PROFILE_NAME = 'Cocinero';
+
+/**
+ * Nombre por defecto libre entre los perfiles propios: «Cocinero», «Cocinero 2»… Si el perfil
+ * activo ya se llama así (la bienvenida se reinició), se reutiliza.
+ */
+export function defaultProfileName(ownNames: readonly string[], activeName?: string): string {
+  for (let n = 1; ; n += 1) {
+    const candidate = n === 1 ? DEFAULT_PROFILE_NAME : `${DEFAULT_PROFILE_NAME} ${n}`;
+    if (activeName && sameProfileName(activeName, candidate)) return candidate;
+    if (!ownNames.some((name) => sameProfileName(name, candidate))) return candidate;
+  }
+}

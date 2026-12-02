@@ -54,6 +54,7 @@ function blankProfile(id: string, name: string): Profile {
         'deslizar_anterior',
         'pulgar_arriba_confirmar',
         'mano_alzada_ayuda',
+        'victoria_volver',
       ],
       sensibilidad_gestos: 'normal',
       tiempo_sostener_gesto_ms: 300,
